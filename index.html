@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cahya Yokhanan | Portfolio</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <nav>
+        <a class="logo" href="#">byCahya</a>
+        <div class="nav-links">
+            <a href="#about">Tentang</a>
+            <a href="#projects">Proyek</a>
+            <a href="#contact">Kontak</a>
+        </div>
+    </nav>
+
+    <header>
+        <h1>Cahya Yokhanan</h1>
+        <p>Informatics Engineer • Developer • Choir Enthusiast</p>
+    </header>
+
+    <main>
+        <section class="section" id="about">
+            <h2>Tentang Saya</h2>
+            <div class="card">
+                <p>
+                    Saya adalah mahasiswa Teknik Informatika yang bersemangat dalam mengerjakan berbagai proyek
+                    pengembangan aplikasi web dan mobile. Di luar dunia <em>coding</em>, saya juga aktif sebagai anggota dan
+                    panitia lomba paduan suara, menggabungkan kreativitas teknis dan presisi artistik dalam dua dunia
+                    yang berbeda.
+                </p>
+            </div>
+        </section>
+
+        <section class="section" id="projects">
+            <h2>Keahlian & Proyek</h2>
+            <div class="project-grid">
+                <div class="card project-card wide">
+                    <h3><i class="fas fa-code"></i> Web & Mobile Dev</h3>
+                    <p>Berpengalaman dengan Laravel, Ionic, Android Studio, PHP, JavaScript, Tailwind, dan Firebase
+                        untuk membangun solusi digital yang fungsional.</p>
+                </div>
+                <div class="card project-card">
+                    <h3><i class="fas fa-brain"></i> Data & Machine Learning</h3>
+                    <p>Mengembangkan model klasifikasi & prediksi kelayakan anggota untuk tugas akhir berbasis data.</p>
+                </div>
+                <div class="card project-card">
+                    <h3><i class="fas fa-music"></i> Paduan Suara</h3>
+                    <p>Terlibat aktif di bidang artistik dan materi lomba tingkat nasional/internasional dengan dedikasi
+                        tinggi terhadap harmoni dan kerja tim.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="contact">
+            <h2>Hubungi Saya</h2>
+            <div class="card">
+                <p>Mari terhubung dan berdiskusi lebih lanjut!</p>
+                <div class="contact-links">
+                    <a href="mailto:cyokhanan@gmail.com" class="contact-button" target="_blank"><i class="fas fa-envelope"></i> Email</a>
+                    <a href="https://github.com/cyokhanan" class="contact-button" target="_blank"><i class="fab fa-github"></i> GitHub</a>
+                    <a href="https://linkedin.com/in/cahya-yokhanan/" class="contact-button" target="_blank"><i class="fab fa-linkedin"></i> LinkedIn</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 by Cahya. Dibuat dengan <i class="fas fa-lightbulb"></i> dan <i class="fas fa-music"></i>.</p>
+    </footer>
+
+    <script>
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+                card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+            });
+        });
+    </script>
+
+</body>
+</html>
