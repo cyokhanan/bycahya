@@ -475,3 +475,20 @@ footer {
         padding: 1.5rem;
     }
 }
+
+/* Project List */
+.project-list {
+    list-style: none;
+    padding-left: 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.project-list li {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #ddd;
+}
+
+.project-list li:last-child {
+    border-bottom: none;
+}
