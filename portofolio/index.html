@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cahya Yokhanan | Web & Mobile Developer</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/script.js" defer></script>
+</head>
+
+<body>
+    <nav>
+        <a class="logo" href="#">byCahya</a>
+        <div class="hamburger">
+            <div class="line"></div>
+            <div class="line"></div>
+            <div class="line"></div>
+        </div>
+        <div class="nav-links-container">
+            <div class="nav-links">
+                <a href="#about">Profile</a>
+                <a href="#projects">Projects</a>
+                <a href="#contact">Contact</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="hero-section">
+        <div class="hero-content">
+            <div class="hero-text">
+                <p class="animate-on-scroll">Hello, I'm</p>
+                <h1 class="animate-on-scroll"><span>CAHYA</span> <span>YOKHANAN</span></h1>
+                <svg class="wavy-line animate-on-scroll" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 137 15">
+                    <path
+                        d="M1.32,6.19c11.2-3.9,25.4-6.3,39.4-4.8c14.2,1.5,25.9,6.7,39.3,10.6c12.4,3.7,28,4.1,42.2,1.3c2.4-0.5,4.7-1.1,7-1.8" />
+                </svg>
+                <h2 class="animate-on-scroll">Web & Mobile Developer</h2>
+            </div>
+            <div class="hero-image animate-on-scroll">
+                <img src="assets/profile.jpeg" alt="Foto Cahya Yokhanan" />
+            </div>
+            <div class="hero-stats animate-on-scroll">
+                <div class="stat-item">
+                    <p>Years of Experience</p><span>3+</span>
+                </div>
+                <div class="stat-item">
+                    <p>Projects Done</p><span>16</span>
+                </div>
+                <div class="stat-item">
+                    <p>Clients</p><span>8</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="section" id="about">
+            <h2 class="animate-on-scroll">Profile</h2>
+            <div class="card animate-on-scroll">
+                <p>
+                    Saya adalah mahasiswa Teknik Informatika yang antusias mengembangkan aplikasi web dan mobile dengan
+                    Laravel dan Ionic. Selama lebih dari 4 tahun, saya telah mengerjakan berbagai proyek yang fokus pada
+                    efisiensi dan kemudahan pengguna. Salah satu proyek yang saya banggakan adalah aplikasi prediksi
+                    performa anggota paduan suara menggunakan pemrograman Python. Di luar dunia teknologi, saya aktif
+                    sebagai anggota paduan suara dan pernah menjadi panitia lomba tingkat nasional, terutama
+                    berkontribusi dalam divisi
+                    logistik. Saya juga ikut serta dalam lomba paduan suara di tingkat nasional dan internasional. Bagi
+                    saya, teknologi dan musik adalah dua dunia yang saling melengkapi, dan keduanya
+                    mengajarkan pentingnya kerja tim, ketekunan, dan konsistensi.
+                </p>
+            </div>
+        </section>
+
+        <section class="section" id="projects">
+            <h2 class="animate-on-scroll">Keahlian & Proyek</h2>
+            <div class="project-grid">
+                <div class="card project-card wide animate-on-scroll">
+                    <h3><i class="fas fa-code"></i> Web & Mobile Dev</h3>
+                    <ul class="project-list">
+                        <li style="margin-top: 1rem;">
+                            <strong>Aplikasi Evaluasi Kelayakan Anggota Paduan Suara</strong><br />
+                            <em>Tech Stack:</em> Python, Web Dashboard<br />
+                            Sistem penilaian latihan untuk menentukan kelayakan anggota mengikuti lomba paduan
+                            suara.<br />
+                            <strong>Fitur:</strong> Input performa latihan, klasifikasi, visualisasi hasil, rekomendasi
+                            kelayakan<br />
+                            <strong>Tujuan:</strong> Membantu pelatih dalam proses seleksi lomba secara objektif<br />
+                            <strong>Proyek:</strong> Tugas Akhir
+                        </li>
+                        <li>
+                            <strong>Aplikasi RiviFood</strong><br />
+                            <em>Tech Stack:</em> Laravel, Tailwind<br />
+                            Aplikasi untuk mengelola data makanan, kategori, pelanggan, dan pesanan dalam sistem
+                            restoran.<br />
+                            <strong>Fitur:</strong> Login, CRUD data, relasi entitas, laporan pesanan dan makanan
+                            terbanyak<br />
+                            <strong>Tujuan:</strong> Mempermudah pengelolaan operasional restoran secara digital<br />
+                            <strong>Proyek:</strong> Fullstack Programming
+                        </li>
+                        <li style="margin-top: 1rem;">
+                            <strong>Aplikasi HealingYuk</strong><br />
+                            <em>Tech Stack:</em> Ionic, Laravel API<br />
+                            Aplikasi mobile untuk eksplorasi dan pencatatan tempat liburan yang telah atau ingin
+                            dikunjungi.<br />
+                            <strong>Fitur:</strong> Login, register, daftar tempat liburan, tambah tempat baru, favorit,
+                            profil pengguna<br />
+                            <strong>Tujuan:</strong> Mempermudah pengguna menyimpan dan berbagi referensi liburan
+                            pribadi<br />
+                            <strong>Proyek:</strong> Native Mobile Programming
+                        </li>
+                    </ul>
+                </div>
+                <!-- <div class="card project-card animate-on-scroll">
+                    <h3><i class="fas fa-brain"></i> Data & Machine Learning</h3>
+                    <p>Mengembangkan model klasifikasi dan prediksi kelayakan anggota paduan suara untuk Tugas Akhir
+                        menggunakan Python. Proyek ini membantu menilai performa latihan secara objektif dan terukur.
+                    </p>
+                </div> -->
+                <div class="card project-card wide animate-on-scroll">
+                    <h3><i class="fas fa-music"></i> Paduan Suara</h3>
+                    <p>Aktif sebagai anggota dan panitia lomba paduan suara tingkat nasional serta peserta di ajang
+                        nasional dan internasional. Terlibat dalam divisi logistik dan berkontribusi menjaga kekompakan
+                        serta kelancaran tim.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" id="contact">
+            <h2 class="animate-on-scroll">Hubungi Saya</h2>
+            <div class="card animate-on-scroll">
+                <p class="contact-prompt">Mari terhubung dan berdiskusi lebih lanjut tentang ide atau proyek Anda!</p>
+                <div class="contact-links">
+                    <a href="mailto:cyokhanan@gmail.com" class="contact-button"><i class="fas fa-envelope"></i>
+                        Email</a>
+                    <a href="https://github.com/cyokhanan" class="contact-button" target="_blank"><i
+                            class="fab fa-github"></i> GitHub</a>
+                    <a href="https://linkedin.com/in/cahya-yokhanan/" class="contact-button" target="_blank"><i
+                            class="fab fa-linkedin"></i> LinkedIn</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 - Made with <i class="fas fa-lightbulb"></i> and <i class="fas fa-music"></i> by Cahya Yokhanan
+        </p>
+    </footer>
+</body>
+
+</html>
