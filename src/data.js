@@ -1,42 +1,18 @@
-// Data mentah untuk halaman Pesanan, Iklan, dan Stok.
+// Data untuk halaman Pesanan, Iklan, dan Stok.
 import { ambil } from './simpan.js';
-import { BATAL } from './tarik.js';
-import { dataPertama } from './periode.js';
-import { PRODUK, riwayatModal, kenali } from './produk.js';
-import { pecah } from './hitung.js';
-
-
-export const KELOMPOK = { semua: 'Semua', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal dan retur' };
-const kelompok = (s) => (BATAL.test(s) ? 'batal' : s === 'COMPLETED' ? 'selesai' : 'berjalan');
+import { muat, KELOMPOK } from './buku.js';
+import { PRODUK, kenali } from './produk.js';
 
 export async function dataPesanan(db, periode, pilih) {
-  const [s, p, awal] = await Promise.all([
-    ambil(db, 'modalRiwayat', 'modal', 'kemasan'),
-    db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC, sn DESC').bind(periode.dari, periode.sampai).all(),
-    dataPertama(db)
-  ]);
-  const riwayat = riwayatModal(s), jumlah = { semua: 0, berjalan: 0, selesai: 0, batal: 0 }, daftar = [];
-  for (const b of p.results) {
-    const barang = pecah(b, riwayat);
-    if (!barang.length) continue;
-    const k = kelompok(b.status), n = (f) => barang.reduce((a, i) => a + i[f], 0), lengkap = k !== 'batal' && barang.every((i) => i.lengkap);
-    jumlah.semua++;
-    jumlah[k]++;
-    if (pilih !== 'semua' && pilih !== k) continue;
-    daftar.push({ sn: b.sn, tgl: b.tgl, status: b.status, kelompok: k, barang, omzet: n('omzet'), diterima: lengkap ? n('omzet') - n('potongan') : null, laba: lengkap ? n('laba') : null });
-  }
-  return { periode, pilih, mulai: awal, jumlah, daftar };
+  const d = await muat(db, periode.dari, periode.sampai), jumlah = Object.fromEntries(Object.keys(KELOMPOK).map((k) => [k, 0]));
+  for (const n of d.pesanan) { jumlah.semua++; jumlah[n.kelompok]++; }
+  return { periode, pilih, mulai: d.mulai, tanpaModal: d.tanpaModal, jumlah, daftar: pilih === 'semua' ? d.pesanan : d.pesanan.filter((n) => n.kelompok === pilih) };
 }
 
 export async function dataIklan(db, periode) {
-  const [s, a, awal] = await Promise.all([
-    ambil(db, 'saldoIklan', 'galatSaldo', 'galatIklan'),
-    db.prepare('SELECT tgl, biaya, dilihat, klik, pesanan, omzet FROM iklan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC').bind(periode.dari, periode.sampai).all(),
-    dataPertama(db)
-  ]);
-  const total = { biaya: 0, dilihat: 0, klik: 0, pesanan: 0, omzet: 0 };
-  for (const b of a.results) for (const k in total) total[k] += b[k];
-  return { periode, mulai: awal, saldo: s.saldoIklan, galatSaldo: s.galatSaldo, galatIklan: s.galatIklan, harian: a.results, total };
+  const d = await muat(db, periode.dari, periode.sampai), total = { biaya: 0, ppn: 0, dilihat: 0, klik: 0, pesanan: 0, omzet: 0 };
+  for (const b of d.iklan) for (const k in total) total[k] += b[k];
+  return { periode, mulai: d.mulai, saldo: d.s.saldoIklan, galatSaldo: d.s.galatSaldo, galatIklan: d.s.galatIklan, harian: d.iklan, total, persenPpn: d.ppn };
 }
 
 export async function dataStok(db) {

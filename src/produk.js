@@ -5,6 +5,7 @@ export const PRODUK = [
   { kode: 'KC-', nama: 'Fidget toy clicker' }
 ];
 export const KEMASAN = 5000;
+export const PPN_IKLAN = 11; // persen, dipungut Shopee saat isi saldo iklan
 
 export const kenali = (sku) => PRODUK.find((p) => String(sku || '').trim().toUpperCase().startsWith(p.kode));
 

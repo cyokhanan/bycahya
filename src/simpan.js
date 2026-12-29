@@ -10,6 +10,11 @@ export async function siapkan(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS iklan (tgl TEXT PRIMARY KEY, biaya REAL, dilihat INTEGER, klik INTEGER, pesanan INTEGER, omzet REAL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, tgl TEXT NOT NULL, kategori TEXT NOT NULL, ket TEXT NOT NULL, jumlah INTEGER NOT NULL)')
   ]);
+  // Kolom yang ditambahkan belakangan.
+  for (const [tabel, kolom] of [['pesanan', 'rinci TEXT'], ['catatan', 'barang TEXT'], ['catatan', 'pcs INTEGER']]) {
+    const ada = (await db.prepare(`PRAGMA table_info(${tabel})`).all()).results.some((k) => k.name === kolom.split(' ')[0]);
+    if (!ada) await db.prepare(`ALTER TABLE ${tabel} ADD COLUMN ${kolom}`).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
+  }
   siap = true;
 }
 

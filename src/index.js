@@ -5,10 +5,10 @@ import { buatUrl, hubungkan } from './shopee.js';
 import { putaran } from './tarik.js';
 import { hitung, isianModal } from './hitung.js';
 import { PRODUK, riwayatModal, ubahModal } from './produk.js';
-import { buku, catat, berkas } from './buku.js';
+import { buku, catat, berkas, KELOMPOK } from './buku.js';
 import { hari } from './tarik.js';
-import { dataPesanan, dataIklan, dataStok, KELOMPOK } from './data.js';
-import { bacaPeriode, HARIAN, BULANAN } from './periode.js';
+import { dataPesanan, dataIklan, dataStok } from './data.js';
+import { bacaPeriode, bacaLihat, HARIAN } from './periode.js';
 import { dasbor, pesanan, iklan, stok, pembukuan, modal, pesan, aman } from './tampil.js';
 
 const angka = (t) => Number(String(t).replace(/\./g, ''));
@@ -26,14 +26,14 @@ async function rute(req, env) {
   if (kirim && jalur === '/dashboard/modal') {
     const f = await req.formData(), baru = {};
     for (const { kode } of PRODUK) { const isi = String(f.get(kode) ?? '').trim(); if (isi) baru[kode] = angka(isi); }
-    const kemasan = angka(f.get('kemasan') || 0);
-    if (![...Object.values(baru), kemasan].every((n) => Number.isFinite(n) && n >= 0)) return pesan('Belum tersimpan', '<p>Isi modal dengan angka saja.</p><p><a class="tombol" href="/dashboard/modal">Kembali</a></p>');
+    const kemasan = angka(f.get('kemasan') || 0), ppnIklan = Number(String(f.get('ppn') ?? '').trim().replace(',', '.') || NaN);
+    if (![...Object.values(baru), kemasan, ppnIklan].every((n) => Number.isFinite(n) && n >= 0) || ppnIklan > 50) return pesan('Belum tersimpan', '<p>Isi modal dengan angka saja.</p><p><a class="tombol" href="/dashboard/modal">Kembali</a></p>');
     const lama = riwayatModal(await ambil(env.DB, 'modalRiwayat', 'modal', 'kemasan'));
-    await taruh(env.DB, { modalRiwayat: ubahModal(lama, { modal: baru, kemasan }, hari(0), f.get('semua') === '1') });
+    await taruh(env.DB, { ppnIklan, modalRiwayat: ubahModal(lama, { modal: baru, kemasan }, hari(0), f.get('semua') === '1') });
     return pindah('/dashboard/modal?ok=1');
   }
   if (kirim && jalur === '/dashboard/pembukuan') {
-    const f = await req.formData(), P = bacaPeriode(new URLSearchParams(String(f.get('kembali') || '')), BULANAN, 'bulan');
+    const f = await req.formData(), P = bacaLihat(new URLSearchParams(String(f.get('kembali') || '')));
     const tuju = (q, periode = P.kueri) => pindah('/dashboard/pembukuan?' + periode + '&' + q);
     if (f.get('aksi') === 'hapus') {
       await env.DB.prepare('DELETE FROM catatan WHERE id = ?').bind(Number(f.get('id')) || 0).run();
@@ -41,7 +41,7 @@ async function rute(req, env) {
     }
     const r = await catat(env.DB, f);
     if (r.galat) return tuju('galat=' + encodeURIComponent(r.galat));
-    return tuju('ok=tambah', r.tgl >= P.dari && r.tgl <= P.sampai ? P.kueri : 'bulan=' + r.tgl.slice(0, 7));
+    return tuju('ok=tambah', r.tgl >= P.dari && r.tgl <= P.sampai ? P.kueri : 'lihat=harian&bulan=' + r.tgl.slice(0, 7));
   }
   if (kirim) return new Response('Halaman tidak ditemukan', { status: 404 });
 
@@ -50,8 +50,8 @@ async function rute(req, env) {
   if (jalur === '/dashboard/pesanan') return pesanan(await dataPesanan(env.DB, bacaPeriode(q, HARIAN, 'bulan'), Object.hasOwn(KELOMPOK, status || '') ? status : 'semua'));
   if (jalur === '/dashboard/iklan') return iklan(await dataIklan(env.DB, bacaPeriode(q, HARIAN, 'bulan')));
   if (jalur === '/dashboard/stok') return stok(await dataStok(env.DB));
-  if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bacaPeriode(q, BULANAN, 'bulan')), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
-  if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bacaPeriode(q, BULANAN, 'bulan')));
+  if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bacaLihat(q)), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
+  if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bacaLihat(q)));
   if (jalur === '/dashboard/modal') return modal(await isianModal(env.DB), url.searchParams.has('ok'));
   if (jalur === '/dashboard/hubungkan') {
     const tuju = await buatUrl(env, '/api/v2/shop/auth_partner', { redirect: url.origin + '/dashboard/terhubung' });

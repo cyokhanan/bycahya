@@ -50,6 +50,10 @@ th:not(:first-child){white-space:normal}.tgl{white-space:nowrap}
 .st{display:inline-block;padding:2px 9px;font-size:13px;font-weight:500;background:#efefef;color:#000}.st.selesai{background:#e3f4ea;color:#075430}.st.berjalan{background:#fff4d1;color:#6a4500}.st.batal{background:#fdeceb;color:#8f1d16}
 .saring a{padding:18px 24px;text-decoration:none}.saring a+a{border-left:1px solid var(--garis)}.saring a:hover{background:#fafafa}.saring [aria-current]{box-shadow:inset 0 -3px #000}
 .angka strong{font:inherit;letter-spacing:inherit}.atas-jarak{margin-top:20px}.hp .st{margin-top:6px}
+.lihat{display:flex;gap:24px;border-bottom:1px solid var(--garis);margin-top:14px}.lihat a{padding:10px 0;color:var(--redup);text-decoration:none;font-weight:600;font-size:16px;border-bottom:3px solid transparent;margin-bottom:-1px}.lihat a:hover{color:#000}.lihat [aria-current]{color:#000;border-color:#000}.lihat+:not(.periode){margin-top:16px}
+.buku td{padding:10px 0}.jumlah td{font-weight:600;border-top-color:#000;border-bottom:1px solid #000}.jumlah+tr td{border-top:0}.sepi td{color:#8a8a8a}
+.anak td{border-top:0;padding:2px 0;font-size:13px;color:var(--redup)}.anak td:first-child{padding-left:16px}.anak+:not(.anak) td{padding-top:12px}.akhir td{font-size:18px}
+.arti{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 32px}dt{font-weight:600}dd{color:var(--redup);font-size:14px}
 .kosong{padding:28px 0;color:var(--redup);text-align:center}
 .isian{display:grid;grid-template-columns:1fr 1fr;gap:16px}.isian .penuh{grid-column:1/-1}.baris{display:grid;grid-template-columns:1fr 150px;gap:6px 20px;align-items:center;padding:10px 0;border-top:1px solid var(--garis)}.baris:first-of-type{border-top:0;padding-top:0}.baris input{text-align:right}.baris output{text-align:right;font-weight:600}.baris.hasil{border-top-color:#000;font-weight:600}.baris.hasil output{font-size:20px}
 .centang{display:flex;gap:10px;align-items:center;margin:16px 0 0;min-height:32px}.centang input{width:20px;height:20px;min-height:0;accent-color:#000}form .tombol{justify-self:start}.panel form>.tombol{margin-top:16px}.isian>.tombol{margin-top:0!important}

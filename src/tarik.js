@@ -2,13 +2,13 @@ import { ambil, taruh, kunci, lepas } from './simpan.js';
 import { sambung } from './shopee.js';
 import { kenali } from './produk.js';
 
-const BATAL = /CANCEL|UNPAID|RETURN/;
 const JATAH = 26; // panggilan Shopee per putaran; paket gratis membatasi 50 permintaan keluar termasuk database
 
 export const tgl = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10); // WIB
 export const hari = (mundur) => tgl(Date.now() - mundur * 86400000);
 const balik = (t) => t.split('-').reverse().join('-');
 
+export const VERSI = 2; // naikkan bila riwayat perlu ditarik ulang
 const RUTIN = 45, RIWAYAT = 180; // hari. Riwayat ditarik sekali saja, untuk mengisi pembukuan bulan-bulan sebelumnya.
 
 function tugasBaru(riwayat) {
@@ -38,9 +38,28 @@ async function tarikSaldo(api, db) {
   } catch (e) { await taruh(db, { galatSaldo: e.message }); }
 }
 
+// Uang yang diterima dari satu pesanan. Dua hal yang mudah salah:
+// - nilai setelah penyesuaian (adjustment) didahulukan, karena itulah yang benar-benar dibayar;
+// - isi saldo iklan yang dipotong dari penghasilan dikembalikan, karena biaya iklan sudah dihitung saat terpakai.
+export function penghasilan(o) {
+  const n = (k) => Number(o[k]) || 0, isiIklan = n('ads_escrow_top_up_fee_or_technical_support_fee');
+  const dasar = [o.escrow_amount_after_adjustment, o.escrow_amount].find((v) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)));
+  if (dasar === undefined) throw new Error('Penghasilan pesanan tidak terbaca.');
+  return {
+    bersih: Number(dasar) + isiIklan,
+    rinci: { admin: n('commission_fee'), layanan: n('service_fee'), proses: n('seller_order_processing_fee'), bayar: n('seller_transaction_fee'), voucher: n('voucher_from_seller') + n('seller_coin_cash_back'), afiliasi: n('order_ams_commission_fee'), isiIklan }
+  };
+}
+
 const TAHAP = {
-  async daftar(t, api) {
-    if (!t.jendela.length) { t.sn = [...new Set(t.sn)]; t.tahap = 'rincian'; return 0; }
+  async daftar(t, api, db) {
+    if (!t.jendela.length) {
+      // Pesanan lama yang belum tuntas tetap diperiksa, walau sudah di luar rentang rutin.
+      const r = await db.prepare("SELECT sn FROM pesanan WHERE status NOT IN ('COMPLETED', 'CANCELLED') AND tgl < ? LIMIT 50").bind(hari(t.panjang || RUTIN)).all();
+      t.sn = [...new Set([...t.sn, ...r.results.map((b) => b.sn)])];
+      t.tahap = 'rincian';
+      return 0;
+    }
     const [dari, sampai] = t.jendela[0];
     let r;
     try {
@@ -75,17 +94,20 @@ const TAHAP = {
     return 1;
   },
 
-  // Penghasilan ditarik kalau belum ada, statusnya berubah, atau pesanan belum selesai dan angkanya sudah lewat 20 jam.
+  // Penghasilan ditarik kalau belum ada, statusnya berubah, pesanan masih berjalan (tiap 20 jam),
+  // atau sudah selesai lebih dari seminggu (Shopee kadang menyesuaikan setelahnya).
   async penghasilan(t, api, db, sisa) {
-    const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE tgl >= ? AND cek < ? AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%UNPAID%' AND status NOT LIKE '%RETURN%'
-      AND (bersih IS NULL OR cekStatus IS NOT status OR (status <> 'COMPLETED' AND cek < ?)) LIMIT ?`)
-      .bind(hari(t.panjang || RUTIN), t.mulai, Date.now() - 72000000, Math.min(5, sisa)).all();
+    const jam = (n) => Date.now() - n * 3600000;
+    const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE cek < ? AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%UNPAID%' AND status NOT LIKE '%RETURN%'
+      AND (cekStatus IS NOT status OR (tgl >= ? AND (bersih IS NULL OR rinci IS NULL OR (status <> 'COMPLETED' AND cek < ?) OR cek < ?))) LIMIT ?`)
+      .bind(t.mulai, hari(t.panjang || RUTIN), jam(20), jam(168), Math.min(5, sisa)).all();
     if (!r.results.length) { t.offset ||= 0; t.item ||= []; t.model ||= []; t.stok ||= []; t.tahap = 'item'; return 0; }
     const hasil = await Promise.all(r.results.map(async ({ sn }) => {
-      try { return (await api('/api/v2/payment/get_escrow_detail', { order_sn: sn })).order_income.escrow_amount; } catch (e) { console.log(sn + ': ' + e.message); return null; }
+      try { return penghasilan((await api('/api/v2/payment/get_escrow_detail', { order_sn: sn })).order_income); } catch (e) { console.log(sn + ': ' + e.message); return null; }
     }));
-    await db.batch(r.results.map((o, i) => db.prepare('UPDATE pesanan SET bersih = COALESCE(?, bersih), cek = ?, cekStatus = CASE WHEN ? IS NULL THEN cekStatus ELSE ? END WHERE sn = ?')
-      .bind(hasil[i], Date.now(), hasil[i], o.status, o.sn)));
+    await db.batch(r.results.map((o, i) => hasil[i]
+      ? db.prepare('UPDATE pesanan SET bersih = ?, rinci = ?, cek = ?, cekStatus = ? WHERE sn = ?').bind(hasil[i].bersih, JSON.stringify(hasil[i].rinci), Date.now(), o.status, o.sn)
+      : db.prepare('UPDATE pesanan SET cek = ? WHERE sn = ?').bind(Date.now(), o.sn)));
     return hasil.length;
   },
 
@@ -127,7 +149,7 @@ const TAHAP = {
     if (sampai === 0) t.galatIklan = galatIklan;
     if (t.iklan?.length) return 1;
     await tarikSaldo(api, db);
-    await taruh(db, { galatIklan: t.galatIklan || '', terakhir: Date.now(), galat: '', ...(t.panjang === RIWAYAT ? { riwayat: true } : {}) });
+    await taruh(db, { galatIklan: t.galatIklan || '', terakhir: Date.now(), galat: '', ...(t.panjang === RIWAYAT ? { riwayat: VERSI } : {}) });
     t.tahap = 'selesai';
     return 2;
   }
@@ -145,7 +167,7 @@ export async function putaran(env, { otomatis = false } = {}) {
     if (!s.toko && otomatis) return { selesai: true, pesan: 'Toko belum terhubung' };
     t = s.tugas;
     if (!t || !TAHAP[t.tahap] || Date.now() - t.mulai > 7200000) {
-      if (otomatis && s.riwayat && s.terakhir && Date.now() - s.terakhir < 3300000) {
+      if (otomatis && s.riwayat === VERSI && s.terakhir && Date.now() - s.terakhir < 3300000) {
         // Di antara penarikan penuh, cukup iklan hari ini dan saldonya.
         t = undefined;
         const api = await sambung(env);
@@ -153,7 +175,7 @@ export async function putaran(env, { otomatis = false } = {}) {
         await tarikSaldo(api, db);
         return { selesai: true, pesan: 'Iklan hari ini diperbarui' };
       }
-      t = tugasBaru(!s.riwayat);
+      t = tugasBaru(s.riwayat !== VERSI);
     }
     const api = await sambung(env);
     let sisa = JATAH, langkah = 0;
@@ -169,5 +191,3 @@ export async function putaran(env, { otomatis = false } = {}) {
     await lepas(db);
   }
 }
-
-export { BATAL };
