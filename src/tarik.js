@@ -8,7 +8,7 @@ export const tgl = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 export const hari = (mundur) => tgl(Date.now() - mundur * 86400000);
 const balik = (t) => t.split('-').reverse().join('-');
 
-export const VERSI = 3; // naikkan bila riwayat perlu ditarik ulang
+export const VERSI = 4; // naikkan bila riwayat perlu ditarik ulang
 const RUTIN = 45, RIWAYAT = 180; // hari. Riwayat ditarik sekali saja, untuk mengisi pembukuan bulan-bulan sebelumnya.
 
 function tugasBaru(riwayat) {
@@ -59,6 +59,16 @@ export function mutasi(x) {
     : x.refund_sn || /_RR_|REFUND|RETURN/.test(tipe) ? 'retur' : /ESCROW/.test(tipe) ? 'pesanan' : 'sesuai';
   const jumlah = x.money_flow === 'MONEY_OUT' ? -Math.abs(nilai) : x.money_flow === 'MONEY_IN' ? Math.abs(nilai) : /MINUS|DEDUCT|CHARGE|CREATED/.test(tipe) ? -Math.abs(nilai) : nilai, sn = String(x.order_sn || '');
   return { id: String(x.transaction_id || [x.create_time, tipe, sn, x.refund_sn || '', nilai, x.current_balance].join('|')), waktu: x.create_time * 1000, jenis, ket: (teks[0] || '').slice(0, 200), jumlah, sn, saldo: Number.isFinite(Number(x.current_balance)) ? Number(x.current_balance) : null };
+}
+
+// Batas rentang waktu Shopee tidak selalu sama dengan dokumennya. Bila ditolak, jendelanya dibelah dua lalu dicoba lagi.
+function belah(jendela, e) {
+  const [dari, sampai] = jendela[0];
+  if (!/time_invalid|time period|time range|too large/i.test(e.message) || sampai - dari <= 86400) return false;
+  const batas = Math.ceil((sampai - dari) / 2), baru = [];
+  for (const [a, z] of jendela) for (let x = z; x > a; x -= batas) baru.push([Math.max(a, x - batas), x]);
+  jendela.splice(0, jendela.length, ...baru);
+  return true;
 }
 
 const TAHAP = {
@@ -112,6 +122,7 @@ const TAHAP = {
     try {
       r = await api('/api/v2/returns/get_return_list', { page_no: hal, page_size: 100, update_time_from: dari, update_time_to: sampai });
     } catch (e) {
+      if (belah(t.jendelaRetur, e)) { t.hal = 0; return 1; }
       if (dari * 1000 > Date.now() - (RUTIN + 1) * 86400000) { await taruh(db, { galatRetur: e.message }); t.jendelaRetur = []; t.hal = 0; t.tahap = 'dana'; return 2; }
       r = {};
     }
@@ -135,6 +146,7 @@ const TAHAP = {
     try {
       r = await api('/api/v2/payment/get_wallet_transaction_list', { page_no: hal, page_size: 100, create_time_from: dari, create_time_to: sampai });
     } catch (e) {
+      if (belah(t.jendelaDana, e)) { t.hal = 0; return 1; }
       if (!hal) { t.hal = 1; return 1; }
       if (dari * 1000 > Date.now() - (RUTIN + 1) * 86400000) { await taruh(db, { galatDana: e.message }); t.jendelaDana = []; t.hal = 0; t.tahap = 'penghasilan'; return 2; }
       r = {};
