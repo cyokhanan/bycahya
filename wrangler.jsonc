@@ -6,8 +6,12 @@
   "d1_databases": [{ "binding": "DB", "database_name": "bycahya" }],
   // Tiap 10 menit: melanjutkan penarikan yang belum selesai, atau mulai baru bila data sudah berumur 1 jam.
   "triggers": { "crons": ["*/10 * * * *"] },
-  "vars": { "PARTNER_ID": "2062408", "HOST": "https://partner.shopeemobile.com" },
-  // PARTNER_KEY, TIM, AUD, dan EMAIL diisi sebagai Secret di Cloudflare, tidak pernah di berkas ini.
+  "vars": { "PARTNER_ID": "2062408", "HOST": "https://partner.shopeemobile.com",
+    // Login Cloudflare Access. Ketiganya bukan rahasia.
+    "TIM": "https://withered-moon-c8b7.cloudflareaccess.com",
+    "AUD": "a874358156b3845ff01837c79d6404945018e8036aaea7cfa5f394e55c13c798",
+    "EMAIL": "cyokhanan@gmail.com" },
+  // PARTNER_KEY diisi sebagai Secret di Cloudflare, tidak pernah di berkas ini.
   "keep_vars": true,
   "preview_urls": false,
   "observability": { "enabled": true }
