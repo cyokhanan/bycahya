@@ -2,6 +2,8 @@
   "name": "bycahya",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "bycahya.site", "custom_domain": true }],
+  "workers_dev": false,
   "assets": { "directory": "./public" },
   "d1_databases": [{ "binding": "DB", "database_name": "bycahya" }],
   // Tiap 10 menit: melanjutkan penarikan yang belum selesai, atau mulai baru bila data sudah berumur 1 jam.
