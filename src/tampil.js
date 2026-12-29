@@ -26,7 +26,7 @@ function nilaiIklan(h) {
   if (!h.iklan || !h.lengkap.omzet) return '';
   if (h.laba <= 0) return 'Pesanan sudah rugi sebelum iklan. Naikkan harga jual dulu.';
   const impas = h.lengkap.omzet / h.laba, roas = h.omzetIklan / h.iklan;
-  return `ROAS iklan ${koma(roas)}, titik impas ${koma(impas)}. ${roas < impas ? 'Iklan masih merugi.' : 'Iklan sudah menguntungkan.'}`;
+  return `ROAS iklan ${koma(roas)} dan titik impas ${koma(impas)}. ${roas < impas ? 'Iklan masih merugi.' : 'Iklan sudah menguntungkan.'}`;
 }
 
 const menu = (aktif) => '<footer>' + [['/dashboard', 'Dasbor'], ['/dashboard/modal', 'Modal dan simulasi harga'], ['/dashboard/hubungkan', 'Hubungkan ulang toko'], ['/cdn-cgi/access/logout', 'Keluar']]
