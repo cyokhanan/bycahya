@@ -1,5 +1,6 @@
 import { ambil } from './simpan.js';
 import { BATAL, hari } from './tarik.js';
+import { dataPertama } from './periode.js';
 import { PRODUK, kenali, modalProduk, modalPada, riwayatModal } from './produk.js';
 
 // Memecah satu pesanan menjadi angka per barang. "laba" kosong bila modal atau penghasilannya belum ada.
@@ -18,22 +19,26 @@ export function pecah(b, riwayat) {
 }
 
 export async function hitung(db, periode) {
-  const awal = hari(periode - 1), akhir = hari(0);
-  const [s, p, a] = await Promise.all([
+  const { dari, sampai } = periode, kini = hari(0), dekat = hari(7) < dari ? hari(7) : dari;
+  const [s, p, a, mulai] = await Promise.all([
     ambil(db, 'modalRiwayat', 'modal', 'kemasan', 'terakhir', 'galat', 'galatIklan', 'toko', 'saldoIklan', 'galatSaldo'),
-    db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE tgl >= ? AND tgl <= ?').bind(awal, akhir).all(),
-    db.prepare('SELECT tgl, biaya, omzet FROM iklan WHERE tgl >= ? AND tgl <= ?').bind(awal, akhir).all()
+    db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE (tgl >= ? AND tgl <= ?) OR tgl = ?').bind(dari, sampai, kini).all(),
+    db.prepare('SELECT tgl, biaya, omzet FROM iklan WHERE tgl >= ? AND tgl <= ?').bind(dekat, kini).all(),
+    dataPertama(db)
   ]);
   const riwayat = riwayatModal(s), kemasan = riwayat.at(-1).kemasan;
   const h = {
-    periode, kemasan, omzet: 0, laba: 0, harian: {}, labaHarian: {}, pesanan: 0, batal: 0, produk: {}, tanpaModal: new Set(), tanpaPenghasilan: 0,
-    lengkap: { omzet: 0, potongan: 0, modal: 0, kemasan: 0 }, iklan: 0, iklanHarian: {}, omzetIklan: 0, adaIklan: a.results.length > 0,
+    periode, mulai, omzetHariIni: 0, iklanDekat: {}, kemasan, omzet: 0, laba: 0, harian: {}, labaHarian: {}, pesanan: 0, batal: 0, produk: {}, tanpaModal: new Set(), tanpaPenghasilan: 0,
+    lengkap: { omzet: 0, potongan: 0, modal: 0, kemasan: 0 }, iklan: 0, iklanHarian: {}, omzetIklan: 0, adaIklan: false,
     terakhir: s.terakhir, galat: s.galat, galatIklan: s.galatIklan, terhubung: !!s.toko, saldo: s.saldoIklan, galatSaldo: s.galatSaldo
   };
   for (const b of p.results) {
     const barang = pecah(b, riwayat);
     if (!barang.length) continue;
-    if (BATAL.test(b.status)) { h.batal++; continue; }
+    const batal = BATAL.test(b.status);
+    if (b.tgl === kini && !batal) h.omzetHariIni += barang.reduce((n, i) => n + i.omzet, 0);
+    if (b.tgl < dari || b.tgl > sampai) continue;
+    if (batal) { h.batal++; continue; }
     h.pesanan++;
     for (const i of barang) {
       h.omzet += i.omzet;
@@ -53,6 +58,9 @@ export async function hitung(db, periode) {
     }
   }
   for (const b of a.results) {
+    h.iklanDekat[b.tgl] = b.biaya;
+    if (b.tgl < dari || b.tgl > sampai) continue;
+    h.adaIklan = true;
     h.iklan += b.biaya;
     h.iklanHarian[b.tgl] = b.biaya;
     h.omzetIklan += b.omzet;

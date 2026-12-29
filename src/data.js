@@ -1,20 +1,19 @@
 // Data mentah untuk halaman Pesanan, Iklan, dan Stok.
 import { ambil } from './simpan.js';
-import { BATAL, hari } from './tarik.js';
+import { BATAL } from './tarik.js';
+import { dataPertama } from './periode.js';
 import { PRODUK, riwayatModal, kenali } from './produk.js';
 import { pecah } from './hitung.js';
 
-const batas = (bulan) => [bulan + '-01', bulan + '-31'];
-const pertama = async (db, tabel) => ((await db.prepare(`SELECT MIN(tgl) AS t FROM ${tabel}`).first())?.t || hari(0)).slice(0, 7);
 
 export const KELOMPOK = { semua: 'Semua', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal dan retur' };
 const kelompok = (s) => (BATAL.test(s) ? 'batal' : s === 'COMPLETED' ? 'selesai' : 'berjalan');
 
-export async function dataPesanan(db, bulan, pilih) {
+export async function dataPesanan(db, periode, pilih) {
   const [s, p, awal] = await Promise.all([
     ambil(db, 'modalRiwayat', 'modal', 'kemasan'),
-    db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC, sn DESC').bind(...batas(bulan)).all(),
-    pertama(db, 'pesanan')
+    db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC, sn DESC').bind(periode.dari, periode.sampai).all(),
+    dataPertama(db)
   ]);
   const riwayat = riwayatModal(s), jumlah = { semua: 0, berjalan: 0, selesai: 0, batal: 0 }, daftar = [];
   for (const b of p.results) {
@@ -26,18 +25,18 @@ export async function dataPesanan(db, bulan, pilih) {
     if (pilih !== 'semua' && pilih !== k) continue;
     daftar.push({ sn: b.sn, tgl: b.tgl, status: b.status, kelompok: k, barang, omzet: n('omzet'), diterima: lengkap ? n('omzet') - n('potongan') : null, laba: lengkap ? n('laba') : null });
   }
-  return { bulan, pilih, pertama: awal, jumlah, daftar };
+  return { periode, pilih, mulai: awal, jumlah, daftar };
 }
 
-export async function dataIklan(db, bulan) {
+export async function dataIklan(db, periode) {
   const [s, a, awal] = await Promise.all([
     ambil(db, 'saldoIklan', 'galatSaldo', 'galatIklan'),
-    db.prepare('SELECT tgl, biaya, dilihat, klik, pesanan, omzet FROM iklan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC').bind(...batas(bulan)).all(),
-    pertama(db, 'iklan')
+    db.prepare('SELECT tgl, biaya, dilihat, klik, pesanan, omzet FROM iklan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC').bind(periode.dari, periode.sampai).all(),
+    dataPertama(db)
   ]);
   const total = { biaya: 0, dilihat: 0, klik: 0, pesanan: 0, omzet: 0 };
   for (const b of a.results) for (const k in total) total[k] += b[k];
-  return { bulan, pertama: awal, saldo: s.saldoIklan, galatSaldo: s.galatSaldo, galatIklan: s.galatIklan, harian: a.results, total };
+  return { periode, mulai: awal, saldo: s.saldoIklan, galatSaldo: s.galatSaldo, galatIklan: s.galatIklan, harian: a.results, total };
 }
 
 export async function dataStok(db) {

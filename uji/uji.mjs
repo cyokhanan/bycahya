@@ -34,8 +34,18 @@ const f=(p,o={},tok=jwt())=>fetch(W+p,{redirect:'manual',...o,headers:{...(tok?{
 const uji_buku=async()=>{
  const kini=wib(Date.now()),bln=kini.slice(0,7),th=kini.slice(0,4),rp=x=>(Math.round(x)<0?'-':'')+'Rp'+String(Math.abs(Math.round(x))).replace(/\B(?=(\d{3})+$)/g,'.');
  const harap=(b,ekstra=0)=>{let l=ekstra;for(const k in O){const o=O[k],t=wib(o.create_time*1e3);if(o.order_status==='CANCELLED'||!t.startsWith(b)||k[0]==='Z')continue;if(k==='M'){l+=70000*.4-2000-12000;continue}l+=E[k]-5000-20000*o.item_list.reduce((a,x)=>a+x.model_quantity_purchased,0)}for(let i=0;i<100;i++)if(wib(Date.now()-i*864e5).startsWith(b))l-=20000+i*900;return l};
+ const rentang=(a,z)=>{let l=0;for(const k in O){const o=O[k],t=wib(o.create_time*1e3);if(o.order_status==='CANCELLED'||t<a||t>z||k[0]==='Z')continue;if(k==='M'){l+=70000*.4-14000;continue}l+=E[k]-5000-20000*o.item_list.reduce((q,x)=>q+x.model_quantity_purchased,0)}for(let i=0;i<100;i++){const t=wib(Date.now()-i*864e5);if(t>=a&&t<=z)l-=20000+i*900}return l};
+ {const H=n=>wib(Date.now()-n*864e5),L=x=>x.match(/<strong>(.*?)<\/strong>/)[1],G=async p=>(await f(p)).text();
+ for(const[a,z]of[[H(80),H(20)],[H(3),H(3)],[H(95),H(0)]]){for(const p of['/dashboard','/dashboard/pembukuan']){const u=p+'?dari='+a+'&sampai='+z;assert.equal(L(await G(u)),rp(rentang(a,z)),u)}}
+ assert.equal(L(await G('/dashboard?dari='+H(20)+'&sampai='+H(80))),rp(rentang(H(80),H(20)))); // terbalik
+ const m2=H(65).slice(0,7);assert.equal(L(await G('/dashboard/pembukuan?bulan1='+m2+'&bulan2='+bln)),rp(rentang(m2+'-01',kini)));
+ for(const p of['/dashboard','/dashboard/pembukuan'])assert.equal(L(await G(p+'?p=tahun')),rp(rentang(th+'-01-01',kini)),p);
+ let x=await G('/dashboard?p=tahun');assert(x.includes('Laba bersih per bulan'));x=await G('/dashboard?p=hari');assert(!x.includes('<svg')&&x.includes('Rp'));
+ for(const q of['p=x','dari=2026-02-30&sampai=2026-03-01','dari=%3Cscript%3E&sampai=1','bulan1=2026-13&bulan2=2026-01','dari=2099-01-01&sampai=2099-02-01'])for(const p of['','/pesanan','/iklan','/pembukuan']){const r=await f('/dashboard'+p+'?'+q),y=await r.text();assert.equal(r.status,200);assert(!/undefined|NaN|<h1>Gagal|<script>/.test(y),p+q)}
+ for(const p of['pesanan','iklan']){x=await G('/dashboard/'+p+'?p=tahun');assert(!/undefined|NaN/.test(x)&&x.includes('Pilih rentang'));fs.writeFileSync('uji/'+p+'-tahun.html',x)}
+ fs.writeFileSync('uji/rentang.html',(await G('/dashboard?dari='+H(80)+'&sampai='+H(20))).replace('<details','<details open'))}
  const buka=async b=>(await f('/dashboard/pembukuan?bulan='+b)).text(),laba=h=>h.match(/<strong>(.*?)<\/strong>/)[1];
- let h=await buka(bln);assert.equal(laba(h),rp(harap(bln)));assert(!h.includes('sedang ditarik')&&h.includes('Belum ada catatan'));
+ let h=await buka(bln);assert.equal(laba(h),rp(harap(bln)));assert(!h.includes('sedang ditarik')&&!h.includes('Sebelumnya')&&h.includes('Belum ada catatan'));
  const lalu=wib(Date.now()-60*864e5).slice(0,7);assert.equal(laba(await buka(lalu)),rp(harap(lalu)));
  const isi=(o)=>post('/dashboard/pembukuan',new URLSearchParams({aksi:'tambah',bulan:bln,...o}));
  for(const o of[{tgl:kini,kategori:'listrik',jumlah:'150.000',ket:'Token <b>'},{tgl:kini,kategori:'bahan',jumlah:'Rp 300.000',ket:'=1+1'},{tgl:kini,kategori:'luar',jumlah:'50000',ket:''}]){const r=await isi(o);assert.equal(r.status,303);assert(r.headers.get('location').endsWith('ok=tambah'))}
@@ -75,9 +85,9 @@ try{
  h=await(await f('/dashboard/modal?ok=1')).text();assert(h.includes('value="6000"')&&h.includes('Tersimpan'));fs.writeFileSync('uji/modal.html',h);
  for(const[a,b]of[['/dasbor','/dashboard'],['/dasbor/modal?x=1','/dashboard/modal?x=1']]){const r=await f(a,{},'');assert.equal(r.status,303);assert.equal(r.headers.get('location'),b)}
  // angka dibanding hitungan mandiri
- for(const d of[7,14,30]){const aw=wib(Date.now()-(d-1)*864e5);let l=0,om=0,n=0;if(d>1){n=1;om=40000;l=70000*.4-5000*.4-12000}for(const k in O){if(!ph(k))continue;const o=O[k];if(o.order_status==='CANCELLED'||wib(o.create_time*1e3)<aw)continue;n++;om+=o.item_list.reduce((a,x)=>a+x.model_quantity_purchased*x.model_discounted_price,0);l+=E[k]-5000-20000*o.item_list.reduce((a,x)=>a+x.model_quantity_purchased,0)}
+ for(const d of[1,7,30]){const aw=wib(Date.now()-(d-1)*864e5);let l=0,om=0,n=0;if(d>1){n=1;om=40000;l=70000*.4-5000*.4-12000}for(const k in O){if(!ph(k))continue;const o=O[k];if(o.order_status==='CANCELLED'||wib(o.create_time*1e3)<aw)continue;n++;om+=o.item_list.reduce((a,x)=>a+x.model_quantity_purchased*x.model_discounted_price,0);l+=E[k]-5000-20000*o.item_list.reduce((a,x)=>a+x.model_quantity_purchased,0)}
   let ik=0;for(let i=0;i<d;i++)ik+=20000+i*900;const rp=x=>(Math.round(x)<0?'-':'')+'Rp'+String(Math.abs(Math.round(x))).replace(/\B(?=(\d{3})+$)/g,'.');
-  h=await(await f('/dashboard?hari='+d)).text();assert(h.includes('<strong>'+rp(l-ik)+'</strong>'),d+' '+rp(l-ik)+h.match(/<strong>.*?<\/strong>/));assert(h.includes('<b>'+rp(om)+'</b>')&&h.includes('<b>'+n+'</b>'))}
+  h=await(await f('/dashboard?p='+({1:'hari',7:'h7',30:'h30'})[d])).text();assert(h.includes('<strong>'+rp(l-ik)+'</strong>'),d+' '+rp(l-ik)+h.match(/<strong>.*?<\/strong>/));assert(h.includes('<b>'+rp(om)+'</b>')&&h.includes('<b>'+n+'</b>'))}
  fs.writeFileSync('uji/dasbor.html',h);
  await uji_buku();
  // tarikan kedua hemat, status berubah ditarik ulang
@@ -90,7 +100,7 @@ try{
  const dua=await Promise.all([post('/dashboard/perbarui'),post('/dashboard/perbarui')].map(async x=>(await x).json()));assert(dua.some(x=>x.tunggu)||dua.every(x=>x.selesai!==undefined));await semua();
  // jadwal: data baru -> tidak memanggil shopee
  saldo=77000;let c=calls;await fetch(W+'/__scheduled?cron=*');assert.equal(calls,c+2);h=await(await f('/dashboard')).text();assert(h.includes('Rp77.000')&&h.includes('Cukup sekitar 3 hari')&&/Iklan terpakai hari ini<\/small><b>Rp20\.000/.test(h));fs.writeFileSync('uji/dasbor.html',h);
- for(const[p,k]of[['pesanan',['Dikirim','Dibatalkan','Selesai (']],['iklan',['Rp77.000','Data harian']],['stok',['KC-08p','991','PH-01a']]]){h=await(await f('/dashboard/'+p)).text();for(const x of k)assert(h.includes(x),p+' '+x);assert(!h.includes('Pokemon')&&!h.includes('POKE')&&!h.includes('undefined')&&!h.includes('NaN'));fs.writeFileSync('uji/'+p+'.html',h);assert.equal((await f('/dashboard/'+p,{},'')).status,403)}
+ for(const[p,k]of[['pesanan',['Dikirim','Dibatalkan','Selesai (']],['iklan',['Rp77.000','Data per hari']],['stok',['KC-08p','991','PH-01a']]]){h=await(await f('/dashboard/'+p)).text();for(const x of k)assert(h.includes(x),p+' '+x);assert(!h.includes('Pokemon')&&!h.includes('POKE')&&!h.includes('undefined')&&!h.includes('NaN'));fs.writeFileSync('uji/'+p+'.html',h);assert.equal((await f('/dashboard/'+p,{},'')).status,403)}
  {const kini=wib(Date.now()).slice(0,7),mb=Object.keys(O).filter(k=>k[0]!=='Z'&&wib(O[k].create_time*1e3).startsWith(kini)),bt=mb.filter(k=>O[k].order_status==='CANCELLED').length;h=await(await f('/dashboard/pesanan?status=batal')).text();assert(h.includes('<strong>'+mb.length+'</strong>')&&h.includes('Batal dan retur ('+bt+')')&&(h.match(/class="st batal"/g)||[]).length===bt&&!h.includes('class="st selesai"'))}
  saldo=null;await fetch(W+'/__scheduled?cron=*');h=await(await f('/dashboard')).text();assert(h.includes('Rp77.000')&&h.includes('pembaruan gagal'));saldo=77000;
  const t0=Date.now();for(let i=0;i<10;i++)await(await f('/dashboard')).text();console.log('buka dasbor lokal',(Date.now()-t0)/10,'ms');
