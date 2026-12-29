@@ -7,7 +7,8 @@ import { hitung, isianModal } from './hitung.js';
 import { PRODUK, riwayatModal, ubahModal } from './produk.js';
 import { buku, catat, berkas } from './buku.js';
 import { hari } from './tarik.js';
-import { dasbor, pembukuan, modal, pesan, aman } from './tampil.js';
+import { dataPesanan, dataIklan, dataStok, KELOMPOK } from './data.js';
+import { dasbor, pesanan, iklan, stok, pembukuan, modal, pesan, aman } from './tampil.js';
 
 const angka = (t) => Number(String(t).replace(/\./g, ''));
 const bulanDari = (b) => /^20\d\d-(0[1-9]|1[0-2])$/.test(b || '') && b <= hari(0).slice(0, 7) ? b : hari(0).slice(0, 7);
@@ -46,8 +47,12 @@ async function rute(req, env) {
     const n = Number(url.searchParams.get('hari'));
     return dasbor(await hitung(env.DB, [7, 14, 30].includes(n) ? n : 30));
   }
-  if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bulanDari(url.searchParams.get('bulan'))), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
-  if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bulanDari(url.searchParams.get('bulan'))));
+  const bulan = bulanDari(url.searchParams.get('bulan')), status = url.searchParams.get('status');
+  if (jalur === '/dashboard/pesanan') return pesanan(await dataPesanan(env.DB, bulan, Object.hasOwn(KELOMPOK, status || '') ? status : 'semua'));
+  if (jalur === '/dashboard/iklan') return iklan(await dataIklan(env.DB, bulan));
+  if (jalur === '/dashboard/stok') return stok(await dataStok(env.DB));
+  if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bulan), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
+  if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bulan));
   if (jalur === '/dashboard/modal') return modal(await isianModal(env.DB), url.searchParams.has('ok'));
   if (jalur === '/dashboard/hubungkan') {
     const tuju = await buatUrl(env, '/api/v2/shop/auth_partner', { redirect: url.origin + '/dashboard/terhubung' });

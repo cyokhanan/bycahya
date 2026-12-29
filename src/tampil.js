@@ -1,5 +1,6 @@
 import { hari } from './tarik.js';
 import { KATEGORI, labaBersih } from './buku.js';
+import { KELOMPOK } from './data.js';
 
 export const aman = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const rupiah = (n) => (Math.round(n) < 0 ? '-' : '') + 'Rp' + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+$)/g, '.');
@@ -30,9 +31,17 @@ function nilaiIklan(h) {
   return `ROAS iklan ${koma(roas)} dan titik impas ${koma(impas)}. ${roas < impas ? 'Iklan masih merugi.' : 'Iklan sudah menguntungkan.'}`;
 }
 
-const HALAMAN = [['/dashboard', 'Dasbor'], ['/dashboard/pembukuan', 'Pembukuan'], ['/dashboard/modal', 'Modal']];
+const GERAK = `document.querySelectorAll('svg g').forEach(g=>{g.onpointerenter=g.onclick=()=>{g.parentNode.nextElementSibling.textContent=g.firstChild.textContent}});`;
+const HALAMAN = [['/dashboard', 'Dasbor'], ['/dashboard/pesanan', 'Pesanan'], ['/dashboard/iklan', 'Iklan'], ['/dashboard/stok', 'Stok'], ['/dashboard/pembukuan', 'Pembukuan'], ['/dashboard/modal', 'Modal']];
 const atas = (aktif, kanan = '') => `<header><h1>byCahya</h1>${kanan}</header><nav class="utama" aria-label="Halaman">${HALAMAN.map(([u, n]) => `<a href="${u}"${u === aktif ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
 const KAKI = '<footer><a href="/dashboard/hubungkan">Hubungkan ulang toko</a><a href="/cdn-cgi/access/logout">Keluar</a></footer>';
+
+// Perkiraan umur saldo memakai rata-rata biaya 7 hari terakhir, tanpa hari ini.
+function kartuSaldo(s, galat, harian = {}) {
+  if (!s) return kartu('Sisa saldo iklan', 'Belum ada', galat ? aman(galat) : 'Muncul setelah data diperbarui');
+  const biaya = [1, 2, 3, 4, 5, 6, 7].map((n) => harian[hari(n)] || 0).reduce((a, b) => a + b, 0) / 7, umur = biaya ? Math.floor(s.saldo / biaya) : null;
+  return kartu('Sisa saldo iklan', rupiah(s.saldo), galat ? 'Data ' + jam(s.waktu) + ', pembaruan gagal' : umur === null ? '' : umur < 1 ? 'Habis dalam sehari' : 'Cukup sekitar ' + umur + ' hari');
+}
 
 export function dasbor(h) {
   const hasil = h.laba - h.iklan, L = h.lengkap, hr = [], bersih = {};
@@ -57,13 +66,12 @@ export function dasbor(h) {
 <nav class="pilih" aria-label="Periode">${pilihan}</nav><p>Laba bersih ${h.periode} hari terakhir</p><strong>${rupiah(hasil)}</strong><p>${nilaiIklan(h)}</p>
 <small id="info" role="status">${h.terakhir ? 'Diperbarui ' + jam(h.terakhir) + ', otomatis tiap jam' : 'Belum ada data'}</small></div></div><main>
 ${catatan.map((c) => `<p class="contoh">${c}</p>`).join('')}
-<div class="kpi">${kartu('Omzet hari ini', rupiah(h.harian[hari(0)] || 0))}${kartu('Omzet', rupiah(h.omzet), h.periode + ' hari')}${kartu('Pesanan', h.pesanan, h.batal + ' batal, retur, atau belum dibayar')}${kartu('Biaya iklan', rupiah(h.iklan), 'Otomatis dari Shopee')}</div>
+<div class="kpi enam">${kartu('Omzet hari ini', rupiah(h.harian[hari(0)] || 0))}${kartu('Iklan terpakai hari ini', hari(0) in h.iklanHarian ? rupiah(h.iklanHarian[hari(0)]) : 'Belum ada', h.saldo ? 'Sampai ' + jam(h.saldo.waktu).split(' ').slice(1).join(' ') : '')}${kartuSaldo(h.saldo, h.galatSaldo, h.iklanHarian)}${kartu('Omzet', rupiah(h.omzet), h.periode + ' hari')}${kartu('Pesanan', h.pesanan, h.batal + ' batal, retur, atau belum dibayar')}${kartu('Biaya iklan', rupiah(h.iklan), h.periode + ' hari')}</div>
 <section><h2>Laba bersih per hari</h2>${grafik(hr, bersih)}</section><section><h2>Omzet per hari</h2>${grafik(hr, h.harian)}</section>
 <section><h2>Ke mana uang penjualan pergi</h2><table>${rincian}</table><p class="k">Hanya menghitung pesanan yang modal dan penghasilannya sudah lengkap. Kemasan ${rupiah(h.kemasan)} per pesanan.</p></section>
 <section><h2>Laba per variasi</h2><div class="gulir"><table><tr><th>Produk</th><th>Terjual</th><th>Omzet</th><th>Laba sebelum iklan</th><th>ROAS impas</th></tr>${produk}</table></div></section>
 ${KAKI}</main>`,
-  `document.querySelectorAll('svg g').forEach(g=>{g.onpointerenter=g.onclick=()=>{g.parentNode.nextElementSibling.textContent=g.firstChild.textContent}});
-const b=document.getElementById('baru'),s=document.getElementById('info');
+  GERAK + `const b=document.getElementById('baru'),s=document.getElementById('info');
 b.onclick=async()=>{b.disabled=true;s.textContent='Memulai...';
 try{for(let i=0;i<60;i++){const r=await fetch('/dashboard/perbarui',{method:'POST'});if(!r.ok||r.redirected)throw Error('Sesi habis. Muat ulang halaman.');const d=await r.json();if(d.galat)throw Error(d.galat);if(d.selesai)return location.reload();s.textContent=d.pesan+'...';if(d.tunggu)await new Promise(f=>setTimeout(f,3000))}
 throw Error('Penarikan belum selesai. Coba lagi beberapa menit.')}catch(e){s.textContent='Gagal: '+e.message;b.disabled=false}}`);
@@ -86,9 +94,44 @@ const tanggal = (t) => Number(t.slice(8)) + ' ' + BULAN[t.slice(5, 7) - 1].slice
 const namaBulan = (b) => BULAN[b.slice(5) - 1] + ' ' + b.slice(0, 4);
 const geser = (b, n) => { const d = new Date(b + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 
+function pilihBulan(url, d) {
+  const sebelum = geser(d.bulan, -1), sesudah = geser(d.bulan, 1);
+  return `<nav class="pilih" aria-label="Bulan">${sebelum >= d.pertama ? `<a href="${url(sebelum)}">Sebelumnya</a>` : ''}<a class="aktif" aria-current="page" href="${url(d.bulan)}">${namaBulan(d.bulan)}</a>${sesudah <= hari(0).slice(0, 7) ? `<a href="${url(sesudah)}">Berikutnya</a>` : ''}</nav>`;
+}
+
+const STATUS = { UNPAID: 'Belum dibayar', READY_TO_SHIP: 'Siap dikirim', PROCESSED: 'Diproses', RETRY_SHIP: 'Kirim ulang', SHIPPED: 'Dikirim', TO_CONFIRM_RECEIVE: 'Menunggu diterima', IN_CANCEL: 'Proses batal', CANCELLED: 'Dibatalkan', TO_RETURN: 'Retur', COMPLETED: 'Selesai' };
+const angka = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
+
+export function pesanan(d) {
+  const url = (b, k = d.pilih) => `/dashboard/pesanan?bulan=${b}${k === 'semua' ? '' : '&status=' + k}`;
+  const baris = d.daftar.map((n) => `<tr><td>${n.barang.map((i) => aman(i.jenis.nama + (i.variasi ? ', ' + i.variasi : '') + (i.qty > 1 ? ' x' + i.qty : ''))).join('<br>')}<br><small>${tanggal(n.tgl)}, ${aman(n.sn)}<span class="hp">, ${STATUS[n.status] || aman(n.status)}</span></small></td><td><span class="st ${n.kelompok}">${STATUS[n.status] || aman(n.status)}</span></td><td>${rupiah(n.omzet)}</td><td>${n.diterima === null ? '-' : rupiah(n.diterima)}</td><td>${n.laba === null ? (n.kelompok === 'batal' ? '-' : 'Belum lengkap') : rupiah(n.laba)}</td></tr>`).join('');
+  return halaman(`<div class="atas"><div class="isi">${atas('/dashboard/pesanan')}${pilihBulan((b) => url(b), d)}<p>Pesanan ${namaBulan(d.bulan)}</p><strong>${d.jumlah.semua}</strong><p>${d.jumlah.selesai} selesai, ${d.jumlah.berjalan} berjalan, ${d.jumlah.batal} batal atau retur</p></div></div><main>
+<div class="saring" role="group" aria-label="Status">${Object.entries(KELOMPOK).map(([k, n]) => `<a href="${url(d.bulan, k)}"${k === d.pilih ? ' aria-current="true"' : ''}>${n} (${d.jumlah[k]})</a>`).join('')}</div>
+<section>${baris ? `<div class="gulir"><table class="pesan"><tr><th>Barang</th><th>Status</th><th>Harga jual</th><th>Diterima</th><th>Laba<br>sebelum iklan</th></tr>${baris}</table></div>` : '<p>Tidak ada pesanan.</p>'}</section>${KAKI}</main>`);
+}
+
+export function iklan(d) {
+  const kini = hari(0), T = d.total, url = (b) => '/dashboard/iklan?bulan=' + b, data = {}, hr = [];
+  for (const b of d.harian) data[b.tgl] = b.biaya;
+  const akhir = d.bulan === kini.slice(0, 7) ? Number(kini.slice(8)) : new Date(Date.UTC(d.bulan.slice(0, 4), d.bulan.slice(5), 0)).getUTCDate();
+  for (let i = 1; i <= akhir; i++) hr.push(d.bulan + '-' + String(i).padStart(2, '0'));
+  const roas = (x) => (x.biaya ? koma(x.omzet / x.biaya) : '-'), per = (a, b) => (b ? rupiah(a / b) : '-');
+  const baris = d.harian.map((b) => `<tr><td>${tanggal(b.tgl)}</td><td>${rupiah(b.biaya)}</td><td>${angka(b.dilihat)}</td><td>${angka(b.klik)}</td><td>${b.pesanan}</td><td>${rupiah(b.omzet)}</td><td>${roas(b)}</td></tr>`).join('');
+  return halaman(`<div class="atas"><div class="isi">${atas('/dashboard/iklan')}${pilihBulan(url, d)}<p>Biaya iklan ${namaBulan(d.bulan)}</p><strong>${rupiah(T.biaya)}</strong><p>Menghasilkan penjualan ${rupiah(T.omzet)}, ROAS ${roas(T)}</p></div></div><main>
+${d.galatIklan ? `<p class="contoh">Biaya iklan gagal ditarik, angkanya memakai data sebelumnya. Pesan: ${aman(d.galatIklan)}</p>` : ''}
+<div class="kpi">${kartu('Sisa saldo iklan', d.saldo ? rupiah(d.saldo.saldo) : 'Belum ada', d.saldo ? 'Data ' + jam(d.saldo.waktu) : aman(d.galatSaldo || ''))}${kartu('Klik', angka(T.klik), per(T.biaya, T.klik) + ' per klik')}${kartu('Pesanan dari iklan', angka(T.pesanan), per(T.biaya, T.pesanan) + ' per pesanan')}${kartu('Dilihat', angka(T.dilihat), T.dilihat ? koma(T.klik / T.dilihat * 100) + '% diklik' : '')}</div>
+<section><h2>Biaya per hari</h2>${grafik(hr, data)}</section>
+<section><h2>Data harian</h2>${baris ? `<div class="gulir"><table><tr><th>Tanggal</th><th>Biaya</th><th>Dilihat</th><th>Klik</th><th>Pesanan</th><th>Penjualan</th><th>ROAS</th></tr>${baris}</table></div>` : '<p>Belum ada data iklan bulan ini.</p>'}</section>${KAKI}</main>`, GERAK);
+}
+
+export function stok(d) {
+  const total = d.produk.map((p) => p.variasi.reduce((a, v) => a + v.stok, 0));
+  return halaman(`<div class="atas"><div class="isi">${atas('/dashboard/stok')}<p>Total stok</p><strong>${angka(total.reduce((a, b) => a + b, 0))}</strong><p>${d.produk.map((p, i) => aman(p.nama) + ' ' + angka(total[i])).join(', ')}</p><small>${d.waktu ? 'Diperbarui ' + jam(d.waktu) + ', otomatis tiap jam' : 'Muncul setelah data diperbarui dari Dasbor'}</small></div></div><main>
+${d.produk.map((p) => `<section><h2>${aman(p.nama)}</h2><table><tr><th>Variasi</th><th>Kode</th><th>Stok</th></tr>${p.variasi.map((v) => `<tr><td>${aman(v.variasi || '-')}</td><td>${aman(v.sku)}</td><td>${angka(v.stok)}</td></tr>`).join('')}</table></section>`).join('') || '<section><p>Belum ada data stok. Buka Dasbor, lalu klik Perbarui data.</p></section>'}${KAKI}</main>`);
+}
+
 export function pembukuan(d, { ok, galat }) {
-  const r = d.bulanIni, laba = labaBersih(r), url = (b) => '/dashboard/pembukuan?bulan=' + b, sebelum = geser(d.bulan, -1), sesudah = geser(d.bulan, 1);
-  const pindah = `<nav class="pilih" aria-label="Bulan">${sebelum >= d.pertama ? `<a href="${url(sebelum)}">Sebelumnya</a>` : ''}<a class="aktif" aria-current="page" href="${url(d.bulan)}">${namaBulan(d.bulan)}</a>${sesudah <= d.kini.slice(0, 7) ? `<a href="${url(sesudah)}">Berikutnya</a>` : ''}</nav>`;
+  const r = d.bulanIni, laba = labaBersih(r), url = (b) => '/dashboard/pembukuan?bulan=' + b;
   const baris = (n, v, k = '') => `<tr${k}><td>${n}</td><td>${rupiah(v)}</td></tr>`;
   const kotor = r.omzet - r.potongan - r.modal - r.kemasan;
   const labaRugi = baris('Penjualan Shopee', r.omzet) + baris('Potongan Shopee', -r.potongan) + baris('Modal barang', -r.modal) + baris('Kemasan', -r.kemasan) + baris('Laba kotor', kotor, ' class="total"') +
@@ -98,14 +141,13 @@ export function pembukuan(d, { ok, galat }) {
     const [nama, arah] = KATEGORI[c.kategori] || ['Pengeluaran lain', -1];
     return `<tr><td>${aman(c.ket || nama)}<br><small>${tanggal(c.tgl)}, ${nama}</small></td><td>${rupiah(arah ? arah * c.jumlah : c.jumlah)}${arah ? '' : '<br><small>tidak mengurangi laba</small>'}</td><td><form method="post" class="hapus"><input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="${c.id}"><input type="hidden" name="bulan" value="${d.bulan}"><button aria-label="Hapus ${aman(c.ket || nama)}">Hapus</button></form></td></tr>`;
   }).join('');
-  const jual = d.penjualan.map((n) => `<tr><td>${aman(n.barang)}<br><small>${tanggal(n.tgl)}, ${aman(n.sn)}${n.selesai ? '' : ', berjalan'}</small></td><td>${rupiah(n.omzet)}</td>${n.lengkap ? `<td>${rupiah(n.omzet - n.potongan)}</td><td>${rupiah(n.omzet - n.potongan - n.modal - n.kemasan)}</td>` : '<td colspan="2">Belum lengkap</td>'}</tr>`).join('');
   const bulan = Object.keys(d.rekap).filter((b) => b <= d.kini.slice(0, 7)).sort(), J = {};
   for (const b of bulan) for (const k in d.rekap[b]) J[k] = (J[k] || 0) + d.rekap[b][k];
   const kolom = (x) => `<td>${x.pesanan}</td><td>${rupiah(x.omzet)}</td><td>${rupiah(x.iklan)}</td><td>${rupiah(labaBersih(x))}</td>`;
   const setahun = bulan.map((b) => `<tr><td><a href="${url(b)}">${BULAN[b.slice(5) - 1]}</a></td>${kolom(d.rekap[b])}</tr>`).join('') + `<tr class="total"><td>Setahun</td>${kolom(J)}</tr>`;
   const lalu = String(d.tahun - 1);
   return halaman(`<div class="atas"><div class="isi">${atas('/dashboard/pembukuan', `<a class="tombol" href="/dashboard/pembukuan/unduh?bulan=${d.bulan}">Unduh laporan</a>`)}
-${pindah}<p>Laba bersih ${namaBulan(d.bulan)}</p><strong>${rupiah(laba)}</strong><p>${r.pesanan} pesanan, penjualan ${rupiah(r.omzet)}</p></div></div><main>
+${pilihBulan(url, d)}<p>Laba bersih ${namaBulan(d.bulan)}</p><strong>${rupiah(laba)}</strong><p>${r.pesanan} pesanan, penjualan ${rupiah(r.omzet)}</p></div></div><main>
 ${ok ? `<p class="contoh hijau" role="status">${ok === 'hapus' ? 'Catatan dihapus.' : 'Catatan tersimpan.'}</p>` : ''}${galat ? `<p class="contoh" role="alert">Belum tersimpan. ${aman(galat)}</p>` : ''}
 ${d.riwayat ? '' : '<p class="contoh">Pesanan lama sedang ditarik dari Shopee. Angka bulan sebelumnya akan lengkap setelah selesai.</p>'}
 ${r.belum ? `<p class="contoh">${r.belum} pesanan belum dihitung karena modal atau penghasilannya belum ada. <a href="/dashboard/modal">Cek modal</a></p>` : ''}
@@ -118,7 +160,7 @@ ${r.belum ? `<p class="contoh">${r.belum} pesanan belum dihitung karena modal at
 <p class="k">Penjualan dan iklan Shopee tercatat otomatis, jadi tidak perlu ditulis lagi.</p></section>
 <section><h2>Catatan ${namaBulan(d.bulan)}</h2>${catatan ? `<table>${catatan}</table>` : '<p>Belum ada catatan bulan ini.</p>'}</section>
 <section><h2>Rekap ${d.tahun}</h2><div class="gulir"><table><tr><th>Bulan</th><th>Pesanan</th><th>Penjualan</th><th>Iklan</th><th>Laba bersih</th></tr>${setahun}</table></div>${lalu >= d.pertama.slice(0, 4) ? `<p><a href="${url(lalu + '-12')}">Lihat rekap ${lalu}</a></p>` : ''}</section>
-<section><h2>Penjualan per pesanan</h2>${jual ? `<div class="gulir"><table class="jual"><tr><th>Pesanan</th><th>Harga jual</th><th>Diterima</th><th>Laba<br>sebelum iklan</th></tr>${jual}</table></div>` : '<p>Belum ada pesanan bulan ini.</p>'}</section>${KAKI}</main>`,
+<p><a class="lanjut" href="/dashboard/pesanan?bulan=${d.bulan}">Lihat pesanan ${namaBulan(d.bulan)}</a></p>${KAKI}</main>`,
   `document.querySelectorAll('.hapus').forEach(f=>f.onsubmit=()=>confirm('Hapus catatan ini?'))`);
 }
 
@@ -127,9 +169,12 @@ export const pesan = (judul, isi) => halaman(`<main><h1>${aman(judul)}</h1>${isi
 const GAYA = `*{box-sizing:border-box}body{margin:0;background:#f3f4f8;color:#1a1b2f;font:16px/1.5 Roboto,system-ui,Arial,sans-serif}main,.isi{max-width:1000px;margin:auto;padding:20px 16px}
 .atas{background:#1a1b2f;color:#fff}.atas header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}h1{font-size:22px;margin:0 0 12px}.atas h1{margin:0}
 h2{font-size:17px;margin:0 0 12px}p{margin:0 0 12px}.atas p{margin:0}.atas strong{display:block;font-size:44px;line-height:1.2;margin:2px 0 6px}.atas small{color:#c3c5da;display:block;margin-top:8px}
-.utama{display:flex;gap:24px;margin:-8px 0 20px;border-bottom:1px solid #3b3d5c}.utama a{color:#c3c5da;text-decoration:none;padding:10px 0;border-bottom:3px solid transparent;margin-bottom:-1px}.utama [aria-current]{color:#fff;font-weight:700;border-color:#ffc107}.tipis .isi{padding-bottom:0}.tipis .utama{margin-bottom:0;border:0}
+.utama{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin:-8px 0 20px;border-bottom:1px solid #3b3d5c}.utama a{flex:none;color:#c3c5da;text-decoration:none;padding:10px 0;border-bottom:3px solid transparent}.utama [aria-current]{color:#fff;font-weight:700;border-color:#ffc107}.tipis .isi{padding-bottom:0}.tipis .utama{margin-bottom:0;border:0}
 .pilih{display:inline-flex;background:#2a2c47;border-radius:10px;padding:4px;margin-bottom:20px}.pilih a{color:#fff;text-decoration:none;padding:8px 14px;border-radius:7px;font-size:14px}.pilih .aktif{background:#fff;color:#1a1b2f}
 .catat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;margin-bottom:12px}.catat label{display:grid;gap:4px;font-size:14px;color:#5a5d75}.catat input,.catat select{width:100%;min-height:46px;text-align:left}.catat .tombol{min-height:46px}
+.saring{display:flex;flex-wrap:wrap;gap:8px}.saring a{color:#1a1b2f;text-decoration:none;background:#fff;border:1px solid #c9cbdb;border-radius:8px;padding:8px 12px;font-size:14px}.saring [aria-current]{background:#1a1b2f;border-color:#1a1b2f;color:#fff}
+.st{font-size:14px}.selesai{color:#14532d}.berjalan{color:#7a4b00}.batal{color:#b3261e}.lanjut{color:#1a1b2f;font-weight:700}
+.hp{display:none}.kpi.enam{grid-template-columns:repeat(3,1fr)}
 .centang{display:flex;gap:10px;align-items:center;margin:0 0 6px}.centang input{width:20px;height:20px;margin:0}.hapus button{background:none;border:0;font:inherit;font-size:14px;color:#b3261e;text-decoration:underline;cursor:pointer;padding:10px 0}
 .k,small{color:#5a5d75;font-size:13px}.contoh{background:#fff3d6;color:#5c4300;padding:10px 12px;border-radius:8px;font-size:14px;overflow-wrap:anywhere}.contoh a{color:inherit;font-weight:700}.hijau{background:#dff5e3;color:#14532d}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.kpi div,section{background:#fff;border-radius:12px;padding:16px}.kpi small{display:block}.kpi b{display:block;font-size:21px}
@@ -138,7 +183,7 @@ section{margin:12px 0}section>:last-child{margin-bottom:0}svg{display:block;widt
 td:not(:first-child),th:not(:first-child){text-align:right;white-space:nowrap;padding-left:14px;font-variant-numeric:tabular-nums}td:first-child{min-width:130px}.total td{font-weight:700;border-top:2px solid #1a1b2f}
 input,select{width:120px;font:inherit;text-align:right;padding:9px 10px;border:1px solid #9a9cb3;border-radius:8px;background:#fff;color:inherit}
 .tombol{display:inline-block;background:#ffc107;color:#1a1b2f;font:inherit;font-weight:700;text-decoration:none;padding:10px 16px;border:0;border-radius:8px;cursor:pointer}.tombol:disabled{opacity:.6;cursor:wait}:focus-visible{outline:3px solid #2a78d6;outline-offset:2px}
-footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 0 24px}footer a{color:#1a1b2f;padding:6px 0}@media(max-width:560px){.atas strong{font-size:36px}svg text{font-size:24px}.jual tr>:nth-child(3):not(:last-child){display:none}}`;
+footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 0 24px}footer a{color:#1a1b2f;padding:6px 0}@media(max-width:560px){.kpi.enam{grid-template-columns:1fr 1fr}.atas strong{font-size:36px}svg text{font-size:24px}.pesan tr>:nth-child(2),.pesan tr>:nth-child(4){display:none}.hp{display:inline}.utama{gap:0;justify-content:space-between}.utama a{font-size:14px}}`;
 
 function halaman(isi, skrip = '') {
   const nonce = crypto.randomUUID();

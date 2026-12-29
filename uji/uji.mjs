@@ -10,7 +10,7 @@ const O={},E={};for(let i=0;i<70;i++){O['X'+i]={order_status:i%9===8?'CANCELLED'
 for(let i=0;i<6;i++){O['Z'+i]={order_status:'COMPLETED',create_time:now-i*86400-90,item_list:[it(i%2?'':'POKE',1,99000)]};E['Z'+i]=80000}
 O.M={order_status:'COMPLETED',create_time:now-86400,item_list:[it('KC-01h',2,20000),it('',1,60000)]};E.M=70000;
 for(let i=0;i<20;i++){O['L'+i]={order_status:'COMPLETED',create_time:now-(50+i*5)*86400,item_list:[it('PH-01c',1,50000)]};E['L'+i]=36000}
-const ph=k=>k.startsWith('X');let ads='ok',calls=0,esc=0,mati=false,segar=0;
+const ph=k=>k.startsWith('X');let saldo=123456,ads='ok',calls=0,esc=0,mati=false,segar=0;
 http.createServer((q,r)=>{const u=new URL(q.url,HOST),g=u.searchParams,p=u.pathname,j=(o)=>r.end(JSON.stringify(o));
  if(p==='/cdn-cgi/access/certs')return j({keys:[jwk]});calls++;
  const t=g.get('access_token')||'',s=t?g.get('shop_id'):'';
@@ -22,6 +22,7 @@ http.createServer((q,r)=>{const u=new URL(q.url,HOST),g=u.searchParams,p=u.pathn
  else if(p.endsWith('get_escrow_detail')){esc++;R={order_income:{escrow_amount:E[g.get('order_sn')]}}}
  else if(p.endsWith('get_item_list'))R={item:[{item_id:1},{item_id:2}],has_next_page:false};
  else if(p.endsWith('get_item_base_info'))R={item_list:[{item_id:1,has_model:true,item_name:'Holder'},{item_id:2,has_model:false,item_sku:'KC-08p',item_name:'Klik',stock_info_v2:{summary_info:{total_available_stock:4}}}]};
+ else if(p.endsWith('get_total_balance')){if(saldo===null)return j({error:'error_x',message:'saldo gagal'});R={data_timestamp:now,total_balance:saldo}}
  else if(p.includes('/ads/')){if(ads==='gagal')return j({error:'error_permission',message:'no'});const bl=x=>x.split('-').reverse().join('-'),sd=bl(g.get('start_date')),ed=bl(g.get('end_date'));assert((new Date(ed)-new Date(sd))/864e5<=30);if(ed<wib(Date.now()-100*864e5))return j({error:'error_param',message:'terlalu lama'});R=[...Array(100)].map((_,i)=>i).filter(i=>{const x=wib(Date.now()-i*864e5);return x>=sd&&x<=ed}).map(i=>({date:wib(Date.now()-i*864e5).split('-').reverse().join('-'),expense:20000+i*900,impression:9,clicks:4,broad_order:1,broad_gmv:48000}))}
  else R={model:[{model_sku:'',model_name:'Pokemon',stock_info_v2:{summary_info:{total_available_stock:0}}},{model_sku:'PH-01a',model_name:'Putih',stock_info_v2:{summary_info:{total_available_stock:991}}}]};
  j({error:'',response:R})}).listen(9100);
@@ -67,7 +68,7 @@ try{
  assert((await(await f('/dashboard/terhubung?code=a&shop_id=8',ck)).text()).includes('toko lain'));
  // tarik (token pertama hampir habis -> diperbarui)
  r=await semua();assert(r.selesai,JSON.stringify(r)+log);console.log('putaran',r.n,'token',segar);assert.equal(segar,2);
- h=await(await f('/dashboard')).text();assert(h.includes('Modal belum diisi untuk: Fidget toy clicker')&&!h.includes('POKE')&&!h.includes('Pokemon')&&!h.includes('Stok')&&!h.includes('Holder <b>'));
+ h=await(await f('/dashboard')).text();assert(h.includes('Modal belum diisi untuk: Fidget toy clicker')&&!h.includes('POKE')&&!h.includes('Pokemon')&&!h.includes('Holder <b>'));
  // modal
  h=await(await f('/dashboard/modal')).text();assert(h.includes('name="PH-01"')&&h.includes('value="20000"')&&h.includes('value="5000"'));
  assert.equal((await post('/dashboard/modal',new URLSearchParams([['PH-01','20.000'],['KC-','6000'],['kemasan','5000']]))).status,303);assert((await(await post('/dashboard/modal',new URLSearchParams([['PH-01','abc'],['kemasan','1']]))).text()).includes('Belum tersimpan'));
@@ -88,7 +89,10 @@ try{
  // bersamaan
  const dua=await Promise.all([post('/dashboard/perbarui'),post('/dashboard/perbarui')].map(async x=>(await x).json()));assert(dua.some(x=>x.tunggu)||dua.every(x=>x.selesai!==undefined));await semua();
  // jadwal: data baru -> tidak memanggil shopee
- const c=calls;await fetch(W+'/__scheduled?cron=*');assert.equal(calls,c);
+ saldo=77000;let c=calls;await fetch(W+'/__scheduled?cron=*');assert.equal(calls,c+2);h=await(await f('/dashboard')).text();assert(h.includes('Rp77.000')&&h.includes('Cukup sekitar 3 hari')&&/Iklan terpakai hari ini<\/small><b>Rp20\.000/.test(h));fs.writeFileSync('uji/dasbor.html',h);
+ for(const[p,k]of[['pesanan',['Dikirim','Dibatalkan','Selesai (']],['iklan',['Rp77.000','Data harian']],['stok',['KC-08p','991','PH-01a']]]){h=await(await f('/dashboard/'+p)).text();for(const x of k)assert(h.includes(x),p+' '+x);assert(!h.includes('Pokemon')&&!h.includes('POKE')&&!h.includes('undefined')&&!h.includes('NaN'));fs.writeFileSync('uji/'+p+'.html',h);assert.equal((await f('/dashboard/'+p,{},'')).status,403)}
+ {const kini=wib(Date.now()).slice(0,7),mb=Object.keys(O).filter(k=>k[0]!=='Z'&&wib(O[k].create_time*1e3).startsWith(kini)),bt=mb.filter(k=>O[k].order_status==='CANCELLED').length;h=await(await f('/dashboard/pesanan?status=batal')).text();assert(h.includes('<strong>'+mb.length+'</strong>')&&h.includes('Batal dan retur ('+bt+')')&&(h.match(/class="st batal"/g)||[]).length===bt&&!h.includes('class="st selesai"'))}
+ saldo=null;await fetch(W+'/__scheduled?cron=*');h=await(await f('/dashboard')).text();assert(h.includes('Rp77.000')&&h.includes('pembaruan gagal'));saldo=77000;
  const t0=Date.now();for(let i=0;i<10;i++)await(await f('/dashboard')).text();console.log('buka dasbor lokal',(Date.now()-t0)/10,'ms');
  console.log('LULUS');
 }catch(e){console.log('GAGAL',e.message,log.slice(-1500))}finally{process.kill(-dev.pid);process.exit()}
