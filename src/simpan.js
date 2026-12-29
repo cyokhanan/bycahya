@@ -1,4 +1,4 @@
-// Penyimpanan di D1: tabel "simpan" untuk nilai tunggal, "pesanan" dan "iklan" untuk data harian.
+// Penyimpanan di D1: tabel "simpan" untuk nilai tunggal, "pesanan" dan "iklan" untuk data harian, "catatan" untuk transaksi yang ditulis sendiri.
 let siap = false;
 
 export async function siapkan(db) {
@@ -7,7 +7,8 @@ export async function siapkan(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS simpan (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS pesanan (sn TEXT PRIMARY KEY, tgl TEXT NOT NULL, status TEXT NOT NULL, barang TEXT NOT NULL, bersih REAL, cek INTEGER NOT NULL DEFAULT 0, cekStatus TEXT)'),
     db.prepare('CREATE INDEX IF NOT EXISTS pesananTgl ON pesanan (tgl)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS iklan (tgl TEXT PRIMARY KEY, biaya REAL, dilihat INTEGER, klik INTEGER, pesanan INTEGER, omzet REAL)')
+    db.prepare('CREATE TABLE IF NOT EXISTS iklan (tgl TEXT PRIMARY KEY, biaya REAL, dilihat INTEGER, klik INTEGER, pesanan INTEGER, omzet REAL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, tgl TEXT NOT NULL, kategori TEXT NOT NULL, ket TEXT NOT NULL, jumlah INTEGER NOT NULL)')
   ]);
   siap = true;
 }

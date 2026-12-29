@@ -9,6 +9,7 @@ const it=(sku,q,p)=>({item_name:'Holder <b>',model_sku:sku,model_name:'V',item_s
 const O={},E={};for(let i=0;i<70;i++){O['X'+i]={order_status:i%9===8?'CANCELLED':i%3?'COMPLETED':'SHIPPED',create_time:now-Math.floor(i*.4*86400)-60,item_list:i%7===3?[it('PH-01a',1,60000),it('PH-01b',1,30000)]:[it(i%2?'PH-01a':'PH-01b',i%3+1,60000)]};E['X'+i]=O['X'+i].item_list.reduce((a,x)=>a+x.model_quantity_purchased*x.model_discounted_price,0)*.72}
 for(let i=0;i<6;i++){O['Z'+i]={order_status:'COMPLETED',create_time:now-i*86400-90,item_list:[it(i%2?'':'POKE',1,99000)]};E['Z'+i]=80000}
 O.M={order_status:'COMPLETED',create_time:now-86400,item_list:[it('KC-01h',2,20000),it('',1,60000)]};E.M=70000;
+for(let i=0;i<20;i++){O['L'+i]={order_status:'COMPLETED',create_time:now-(50+i*5)*86400,item_list:[it('PH-01c',1,50000)]};E['L'+i]=36000}
 const ph=k=>k.startsWith('X');let ads='ok',calls=0,esc=0,mati=false,segar=0;
 http.createServer((q,r)=>{const u=new URL(q.url,HOST),g=u.searchParams,p=u.pathname,j=(o)=>r.end(JSON.stringify(o));
  if(p==='/cdn-cgi/access/certs')return j({keys:[jwk]});calls++;
@@ -21,7 +22,7 @@ http.createServer((q,r)=>{const u=new URL(q.url,HOST),g=u.searchParams,p=u.pathn
  else if(p.endsWith('get_escrow_detail')){esc++;R={order_income:{escrow_amount:E[g.get('order_sn')]}}}
  else if(p.endsWith('get_item_list'))R={item:[{item_id:1},{item_id:2}],has_next_page:false};
  else if(p.endsWith('get_item_base_info'))R={item_list:[{item_id:1,has_model:true,item_name:'Holder'},{item_id:2,has_model:false,item_sku:'KC-08p',item_name:'Klik',stock_info_v2:{summary_info:{total_available_stock:4}}}]};
- else if(p.includes('/ads/')){if(ads==='gagal')return j({error:'error_permission',message:'no'});R=[...Array(30)].map((_,i)=>({date:wib(Date.now()-i*864e5).split('-').reverse().join('-'),expense:20000+i*900,impression:9,clicks:4,broad_order:1,broad_gmv:48000}))}
+ else if(p.includes('/ads/')){if(ads==='gagal')return j({error:'error_permission',message:'no'});const bl=x=>x.split('-').reverse().join('-'),sd=bl(g.get('start_date')),ed=bl(g.get('end_date'));assert((new Date(ed)-new Date(sd))/864e5<=30);if(ed<wib(Date.now()-100*864e5))return j({error:'error_param',message:'terlalu lama'});R=[...Array(100)].map((_,i)=>i).filter(i=>{const x=wib(Date.now()-i*864e5);return x>=sd&&x<=ed}).map(i=>({date:wib(Date.now()-i*864e5).split('-').reverse().join('-'),expense:20000+i*900,impression:9,clicks:4,broad_order:1,broad_gmv:48000}))}
  else R={model:[{model_sku:'',model_name:'Pokemon',stock_info_v2:{summary_info:{total_available_stock:0}}},{model_sku:'PH-01a',model_name:'Putih',stock_info_v2:{summary_info:{total_available_stock:991}}}]};
  j({error:'',response:R})}).listen(9100);
 fs.rmSync('/home/claude/cf/.wrangler/uji',{recursive:true,force:true});
@@ -29,7 +30,27 @@ fs.writeFileSync('.uji.jsonc',fs.readFileSync('wrangler.jsonc','utf8').replace(/
 const dev=spawn('npx',['wrangler','dev','--config','.uji.jsonc','--port','9101','--test-scheduled','--persist-to','.wrangler/uji','--var','HOST:'+HOST,'PARTNER_KEY:'+KEY,'TIM:'+HOST+'/','AUD:aud1','EMAIL:saya@x.com'],{detached:true,env:{...process.env,HTTP_PROXY:'',HTTPS_PROXY:'',http_proxy:'',https_proxy:'',WRANGLER_SEND_METRICS:'false'}});
 let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
 const f=(p,o={},tok=jwt())=>fetch(W+p,{redirect:'manual',...o,headers:{...(tok?{'Cf-Access-Jwt-Assertion':tok}:{}),...o.headers}}),post=(p,body)=>f(p,{method:'POST',body,headers:{Origin:W}});
-const semua=async()=>{let n=0,r;do{const c=calls;r=await(await post('/dashboard/perbarui')).json();assert(calls-c<=31,'panggilan '+(calls-c));if(r.galat)return r;n++}while(!r.selesai&&n<30);return{...r,n}};
+const uji_buku=async()=>{
+ const kini=wib(Date.now()),bln=kini.slice(0,7),th=kini.slice(0,4),rp=x=>(Math.round(x)<0?'-':'')+'Rp'+String(Math.abs(Math.round(x))).replace(/\B(?=(\d{3})+$)/g,'.');
+ const harap=(b,ekstra=0)=>{let l=ekstra;for(const k in O){const o=O[k],t=wib(o.create_time*1e3);if(o.order_status==='CANCELLED'||!t.startsWith(b)||k[0]==='Z')continue;if(k==='M'){l+=70000*.4-2000-12000;continue}l+=E[k]-5000-20000*o.item_list.reduce((a,x)=>a+x.model_quantity_purchased,0)}for(let i=0;i<100;i++)if(wib(Date.now()-i*864e5).startsWith(b))l-=20000+i*900;return l};
+ const buka=async b=>(await f('/dashboard/pembukuan?bulan='+b)).text(),laba=h=>h.match(/<strong>(.*?)<\/strong>/)[1];
+ let h=await buka(bln);assert.equal(laba(h),rp(harap(bln)));assert(!h.includes('sedang ditarik')&&h.includes('Belum ada catatan'));
+ const lalu=wib(Date.now()-60*864e5).slice(0,7);assert.equal(laba(await buka(lalu)),rp(harap(lalu)));
+ const isi=(o)=>post('/dashboard/pembukuan',new URLSearchParams({aksi:'tambah',bulan:bln,...o}));
+ for(const o of[{tgl:kini,kategori:'listrik',jumlah:'150.000',ket:'Token <b>'},{tgl:kini,kategori:'bahan',jumlah:'Rp 300.000',ket:'=1+1'},{tgl:kini,kategori:'luar',jumlah:'50000',ket:''}]){const r=await isi(o);assert.equal(r.status,303);assert(r.headers.get('location').endsWith('ok=tambah'))}
+ for(const o of[{tgl:'2026-02-30',kategori:'lain',jumlah:'1'},{tgl:'2099-01-01',kategori:'lain',jumlah:'1'},{tgl:kini,kategori:'x',jumlah:'1'},{tgl:kini,kategori:'lain',jumlah:'-5'},{tgl:kini,kategori:'lain',jumlah:'abc'}])assert((await isi(o)).headers.get('location').includes('galat='),JSON.stringify(o));
+ h=await buka(bln);assert.equal(laba(h),rp(harap(bln,-100000)));assert(h.includes('Token &lt;b&gt;')&&!h.includes('Token <b>'));fs.writeFileSync('uji/buku.html',h);
+ const csv=await(await f('/dashboard/pembukuan/unduh?bulan='+bln)).text();assert(csv.includes("\"'=1+1")&&csv.trim().endsWith(';'+Math.round(harap(bln,-100000))));
+ const id=h.match(/name="id" value="(\d+)"/g).map(x=>x.match(/\d+/)[0]);assert.equal(id.length,3);
+ for(const i of id)await post('/dashboard/pembukuan',new URLSearchParams({aksi:'hapus',id:i,bulan:bln}));assert.equal(laba(await buka(bln)),rp(harap(bln)));
+ assert.equal((await f('/dashboard/pembukuan',{method:'POST',headers:{Origin:'https://jahat.com'}})).status,403);assert.equal((await f('/dashboard/pembukuan',{},'')).status,403);assert.equal((await f('/dashboard/pembukuan/unduh',{},'')).status,403);
+ // modal naik: hanya pesanan mulai hari ini yang berubah
+ const m=(o)=>post('/dashboard/modal',new URLSearchParams({'KC-':'6000',kemasan:'5000',...o}));
+ const n=Object.keys(O).filter(k=>'XM'.includes(k[0])&&O[k].order_status!=='CANCELLED'&&wib(O[k].create_time*1e3)===kini).reduce((a,k)=>a+O[k].item_list.reduce((q,x)=>q+(x.model_sku.startsWith('PH')?x.model_quantity_purchased:0),0),0);
+ await m({'PH-01':'30000'});assert.equal(laba(await buka(bln)),rp(harap(bln)-10000*n));assert.equal(laba(await buka(lalu)),rp(harap(lalu)));
+ await m({'PH-01':'30000',semua:'1'});assert.notEqual(laba(await buka(lalu)),rp(harap(lalu)));await m({'PH-01':'20000',semua:'1'});assert.equal(laba(await buka(bln)),rp(harap(bln)));
+};
+const semua=async()=>{let n=0,r;do{const c=calls;r=await(await post('/dashboard/perbarui')).json();assert(calls-c<=31,'panggilan '+(calls-c));if(r.galat)return r;n++}while(!r.selesai&&n<40);return{...r,n}};
 try{
  for(let i=0;;i++){try{await fetch(W);break}catch{if(i>80)throw Error('dev tidak jalan '+log);await new Promise(r=>setTimeout(r,500))}}
  let r=await fetch(W);{const h=await r.text();assert(h.includes('href="/dashboard"')&&!h.includes('Hanya akun pemilik'));for(const m of h.matchAll(/(?:src|href|srcset)="(\/aset[^"]+)"/g))assert.equal((await fetch(W+m[1])).status,200,m[1]);assert(r.headers.get('content-security-policy').includes("default-src 'none'"));for(const p of['/portofolio','/portofolio/','/portofolio/index.html']){const q=await fetch(W+p,{redirect:'manual'});assert.equal(q.status,301,p);assert.equal(q.headers.get('location'),'/')}assert.notEqual((await fetch(W+'/portofolio/assets/profile.jpeg')).headers.get('content-type'),'image/jpeg')}
@@ -57,6 +78,7 @@ try{
   let ik=0;for(let i=0;i<d;i++)ik+=20000+i*900;const rp=x=>(Math.round(x)<0?'-':'')+'Rp'+String(Math.abs(Math.round(x))).replace(/\B(?=(\d{3})+$)/g,'.');
   h=await(await f('/dashboard?hari='+d)).text();assert(h.includes('<strong>'+rp(l-ik)+'</strong>'),d+' '+rp(l-ik)+h.match(/<strong>.*?<\/strong>/));assert(h.includes('<b>'+rp(om)+'</b>')&&h.includes('<b>'+n+'</b>'))}
  fs.writeFileSync('uji/dasbor.html',h);
+ await uji_buku();
  // tarikan kedua hemat, status berubah ditarik ulang
  esc=0;O.X0.order_status='COMPLETED';r=await semua();assert(r.selesai);assert.equal(esc,1);
  // iklan gagal, data lama tetap

@@ -1,4 +1,5 @@
 import { hari } from './tarik.js';
+import { KATEGORI, labaBersih } from './buku.js';
 
 export const aman = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const rupiah = (n) => (Math.round(n) < 0 ? '-' : '') + 'Rp' + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+$)/g, '.');
@@ -29,8 +30,9 @@ function nilaiIklan(h) {
   return `ROAS iklan ${koma(roas)} dan titik impas ${koma(impas)}. ${roas < impas ? 'Iklan masih merugi.' : 'Iklan sudah menguntungkan.'}`;
 }
 
-const menu = (aktif) => '<footer>' + [['/dashboard', 'Dasbor'], ['/dashboard/modal', 'Modal dan simulasi harga'], ['/dashboard/hubungkan', 'Hubungkan ulang toko'], ['/cdn-cgi/access/logout', 'Keluar']]
-  .filter((m) => m[0] !== aktif).map((m) => `<a href="${m[0]}">${m[1]}</a>`).join('') + '</footer>';
+const HALAMAN = [['/dashboard', 'Dasbor'], ['/dashboard/pembukuan', 'Pembukuan'], ['/dashboard/modal', 'Modal']];
+const atas = (aktif, kanan = '') => `<header><h1>byCahya</h1>${kanan}</header><nav class="utama" aria-label="Halaman">${HALAMAN.map(([u, n]) => `<a href="${u}"${u === aktif ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
+const KAKI = '<footer><a href="/dashboard/hubungkan">Hubungkan ulang toko</a><a href="/cdn-cgi/access/logout">Keluar</a></footer>';
 
 export function dasbor(h) {
   const hasil = h.laba - h.iklan, L = h.lengkap, hr = [], bersih = {};
@@ -51,15 +53,15 @@ export function dasbor(h) {
   if (h.tanpaPenghasilan) catatan.push(h.tanpaPenghasilan + ' baris pesanan belum punya data penghasilan dari Shopee.');
   if (h.galatIklan) catatan.push('Biaya iklan gagal ditarik, angkanya memakai data sebelumnya. Pesan: ' + aman(h.galatIklan));
   else if (!h.adaIklan) catatan.push('Belum ada data biaya iklan untuk periode ini.');
-  return halaman(`<div class="atas"><div class="isi"><header><h1>byCahya</h1><button class="tombol" id="baru">Perbarui data</button></header>
-<nav>${pilihan}</nav><p>Laba bersih ${h.periode} hari terakhir</p><strong>${rupiah(hasil)}</strong><p>${nilaiIklan(h)}</p>
+  return halaman(`<div class="atas"><div class="isi">${atas('/dashboard', '<button class="tombol" id="baru">Perbarui data</button>')}
+<nav class="pilih" aria-label="Periode">${pilihan}</nav><p>Laba bersih ${h.periode} hari terakhir</p><strong>${rupiah(hasil)}</strong><p>${nilaiIklan(h)}</p>
 <small id="info" role="status">${h.terakhir ? 'Diperbarui ' + jam(h.terakhir) + ', otomatis tiap jam' : 'Belum ada data'}</small></div></div><main>
 ${catatan.map((c) => `<p class="contoh">${c}</p>`).join('')}
 <div class="kpi">${kartu('Omzet hari ini', rupiah(h.harian[hari(0)] || 0))}${kartu('Omzet', rupiah(h.omzet), h.periode + ' hari')}${kartu('Pesanan', h.pesanan, h.batal + ' batal, retur, atau belum dibayar')}${kartu('Biaya iklan', rupiah(h.iklan), 'Otomatis dari Shopee')}</div>
 <section><h2>Laba bersih per hari</h2>${grafik(hr, bersih)}</section><section><h2>Omzet per hari</h2>${grafik(hr, h.harian)}</section>
 <section><h2>Ke mana uang penjualan pergi</h2><table>${rincian}</table><p class="k">Hanya menghitung pesanan yang modal dan penghasilannya sudah lengkap. Kemasan ${rupiah(h.kemasan)} per pesanan.</p></section>
 <section><h2>Laba per variasi</h2><div class="gulir"><table><tr><th>Produk</th><th>Terjual</th><th>Omzet</th><th>Laba sebelum iklan</th><th>ROAS impas</th></tr>${produk}</table></div></section>
-${menu('/dashboard')}</main>`,
+${KAKI}</main>`,
   `document.querySelectorAll('svg g').forEach(g=>{g.onpointerenter=g.onclick=()=>{g.parentNode.nextElementSibling.textContent=g.firstChild.textContent}});
 const b=document.getElementById('baru'),s=document.getElementById('info');
 b.onclick=async()=>{b.disabled=true;s.textContent='Memulai...';
@@ -67,16 +69,57 @@ try{for(let i=0;i<60;i++){const r=await fetch('/dashboard/perbarui',{method:'POS
 throw Error('Penarikan belum selesai. Coba lagi beberapa menit.')}catch(e){s.textContent='Gagal: '+e.message;b.disabled=false}}`);
 }
 
-export function modal({ kemasan, produk }, tersimpan) {
+export function modal({ kemasan, mulai, produk }, tersimpan) {
   const baris = produk.map((p, i) => `<tr><td><label for="m${i}">${aman(p.nama)}<br><small>Berlaku untuk semua variasi</small></label></td><td><input id="m${i}" name="${aman(p.kode)}" inputmode="numeric" pattern="[0-9.]*" value="${p.modal ?? ''}" placeholder="Kosong"></td></tr>`).join('');
-  return halaman(`<main><h1>Modal dan simulasi harga</h1>${tersimpan ? '<p class="contoh hijau" role="status">Tersimpan.</p>' : ''}
-<form method="post"><section><h2>Modal per pcs (Rp)</h2><table>${baris}<tr><td><label for="kemasan">Kemasan per pesanan</label></td><td><input id="kemasan" name="kemasan" inputmode="numeric" pattern="[0-9.]*" value="${kemasan}"></td></tr></table><button class="tombol">Simpan</button></section></form>
+  return halaman(`<div class="atas tipis"><div class="isi">${atas('/dashboard/modal')}</div></div><main>${tersimpan ? '<p class="contoh hijau" role="status">Tersimpan.</p>' : ''}
+<form method="post"><section><h2>Modal per pcs (Rp)</h2><table>${baris}<tr><td><label for="kemasan">Kemasan per pesanan</label></td><td><input id="kemasan" name="kemasan" inputmode="numeric" pattern="[0-9.]*" value="${kemasan}"></td></tr></table><label class="centang"><input type="checkbox" name="semua" value="1"> Ubah juga pesanan yang sudah lewat</label><p class="k">Kalau tidak dicentang, modal baru berlaku untuk pesanan mulai hari ini dan pembukuan lama tidak berubah.${mulai ? ' Modal sekarang berlaku sejak ' + tanggal(mulai) + '.' : ''}</p><button class="tombol">Simpan</button></section></form>
 <section><h2>Simulasi harga</h2><table>${[['h', 'Harga yang dibayar pembeli', 65000], ['c', 'Modal barang', produk[0].modal ?? 0], ['p', 'Kemasan', kemasan], ['f', 'Potongan Shopee (%)', 26], ['t', 'Biaya tetap Shopee per pesanan', 1250]]
     .map((r) => `<tr><td><label for="s${r[0]}">${r[1]}</label></td><td><input id="s${r[0]}" class="sim" inputmode="decimal" value="${r[2]}"></td></tr>`).join('')}
-<tr class="total"><td>Laba sebelum iklan</td><td id="laba"></td></tr><tr><td>ROAS impas</td><td id="impas"></td></tr></table><p class="k">Potongan Shopee adalah perkiraan dari pesanan Anda. Angka di dasbor memakai penghasilan asli.</p></section>${menu('/dashboard/modal')}</main>`,
+<tr class="total"><td>Laba sebelum iklan</td><td id="laba"></td></tr><tr><td>ROAS impas</td><td id="impas"></td></tr></table><p class="k">Potongan Shopee adalah perkiraan dari pesanan Anda. Angka di dasbor memakai penghasilan asli.</p></section>${KAKI}</main>`,
   `const v=i=>Number(document.getElementById('s'+i).value.replace(/\\./g,'').replace(',','.'))||0,rp=n=>(n<0?'-':'')+'Rp'+Math.abs(Math.round(n)).toLocaleString('id-ID');
 const hit=()=>{const h=v('h'),l=h-h*v('f')/100-v('t')-v('c')-v('p');document.getElementById('laba').textContent=rp(l);document.getElementById('impas').textContent=l>0?(h/l).toFixed(1).replace('.',','):'Rugi'};
 document.querySelectorAll('.sim').forEach(x=>x.oninput=hit);hit()`);
+}
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const tanggal = (t) => Number(t.slice(8)) + ' ' + BULAN[t.slice(5, 7) - 1].slice(0, 3) + ' ' + t.slice(0, 4);
+const namaBulan = (b) => BULAN[b.slice(5) - 1] + ' ' + b.slice(0, 4);
+const geser = (b, n) => { const d = new Date(b + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+
+export function pembukuan(d, { ok, galat }) {
+  const r = d.bulanIni, laba = labaBersih(r), url = (b) => '/dashboard/pembukuan?bulan=' + b, sebelum = geser(d.bulan, -1), sesudah = geser(d.bulan, 1);
+  const pindah = `<nav class="pilih" aria-label="Bulan">${sebelum >= d.pertama ? `<a href="${url(sebelum)}">Sebelumnya</a>` : ''}<a class="aktif" aria-current="page" href="${url(d.bulan)}">${namaBulan(d.bulan)}</a>${sesudah <= d.kini.slice(0, 7) ? `<a href="${url(sesudah)}">Berikutnya</a>` : ''}</nav>`;
+  const baris = (n, v, k = '') => `<tr${k}><td>${n}</td><td>${rupiah(v)}</td></tr>`;
+  const kotor = r.omzet - r.potongan - r.modal - r.kemasan;
+  const labaRugi = baris('Penjualan Shopee', r.omzet) + baris('Potongan Shopee', -r.potongan) + baris('Modal barang', -r.modal) + baris('Kemasan', -r.kemasan) + baris('Laba kotor', kotor, ' class="total"') +
+    baris('Iklan Shopee', -r.iklan) + baris('Pengeluaran lain', -r.kurang) + baris('Pemasukan lain', r.tambah) + baris('Laba bersih', laba, ' class="total"');
+  const pilihan = (arah) => Object.entries(KATEGORI).filter(([, v]) => arah.includes(v[1])).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
+  const catatan = d.catatan.map((c) => {
+    const [nama, arah] = KATEGORI[c.kategori] || ['Pengeluaran lain', -1];
+    return `<tr><td>${aman(c.ket || nama)}<br><small>${tanggal(c.tgl)}, ${nama}</small></td><td>${rupiah(arah ? arah * c.jumlah : c.jumlah)}${arah ? '' : '<br><small>tidak mengurangi laba</small>'}</td><td><form method="post" class="hapus"><input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="${c.id}"><input type="hidden" name="bulan" value="${d.bulan}"><button aria-label="Hapus ${aman(c.ket || nama)}">Hapus</button></form></td></tr>`;
+  }).join('');
+  const jual = d.penjualan.map((n) => `<tr><td>${aman(n.barang)}<br><small>${tanggal(n.tgl)}, ${aman(n.sn)}${n.selesai ? '' : ', berjalan'}</small></td><td>${rupiah(n.omzet)}</td>${n.lengkap ? `<td>${rupiah(n.omzet - n.potongan)}</td><td>${rupiah(n.omzet - n.potongan - n.modal - n.kemasan)}</td>` : '<td colspan="2">Belum lengkap</td>'}</tr>`).join('');
+  const bulan = Object.keys(d.rekap).filter((b) => b <= d.kini.slice(0, 7)).sort(), J = {};
+  for (const b of bulan) for (const k in d.rekap[b]) J[k] = (J[k] || 0) + d.rekap[b][k];
+  const kolom = (x) => `<td>${x.pesanan}</td><td>${rupiah(x.omzet)}</td><td>${rupiah(x.iklan)}</td><td>${rupiah(labaBersih(x))}</td>`;
+  const setahun = bulan.map((b) => `<tr><td><a href="${url(b)}">${BULAN[b.slice(5) - 1]}</a></td>${kolom(d.rekap[b])}</tr>`).join('') + `<tr class="total"><td>Setahun</td>${kolom(J)}</tr>`;
+  const lalu = String(d.tahun - 1);
+  return halaman(`<div class="atas"><div class="isi">${atas('/dashboard/pembukuan', `<a class="tombol" href="/dashboard/pembukuan/unduh?bulan=${d.bulan}">Unduh laporan</a>`)}
+${pindah}<p>Laba bersih ${namaBulan(d.bulan)}</p><strong>${rupiah(laba)}</strong><p>${r.pesanan} pesanan, penjualan ${rupiah(r.omzet)}</p></div></div><main>
+${ok ? `<p class="contoh hijau" role="status">${ok === 'hapus' ? 'Catatan dihapus.' : 'Catatan tersimpan.'}</p>` : ''}${galat ? `<p class="contoh" role="alert">Belum tersimpan. ${aman(galat)}</p>` : ''}
+${d.riwayat ? '' : '<p class="contoh">Pesanan lama sedang ditarik dari Shopee. Angka bulan sebelumnya akan lengkap setelah selesai.</p>'}
+${r.belum ? `<p class="contoh">${r.belum} pesanan belum dihitung karena modal atau penghasilannya belum ada. <a href="/dashboard/modal">Cek modal</a></p>` : ''}
+<section><h2>Laba rugi</h2><table>${labaRugi}</table>${r.bahan ? `<p class="k">Belanja bahan dan kemasan bulan ini ${rupiah(r.bahan)}. Tidak dikurangkan lagi karena sudah terhitung lewat modal per pcs dan kemasan per pesanan.</p>` : ''}</section>
+<section><h2>Catat transaksi</h2><form method="post" class="catat"><input type="hidden" name="aksi" value="tambah"><input type="hidden" name="bulan" value="${d.bulan}">
+<label>Jenis<select name="kategori" required><optgroup label="Pengeluaran">${pilihan([-1, 0])}</optgroup><optgroup label="Pemasukan">${pilihan([1])}</optgroup></select></label>
+<label>Tanggal<input type="date" name="tgl" required max="${d.kini}" value="${d.kini.startsWith(d.bulan) ? d.kini : d.bulan + '-01'}"></label>
+<label>Jumlah (Rp)<input name="jumlah" inputmode="numeric" required placeholder="150000" autocomplete="off"></label>
+<label>Keterangan<input name="ket" maxlength="200" placeholder="Misalnya token listrik" autocomplete="off"></label><button class="tombol">Simpan</button></form>
+<p class="k">Penjualan dan iklan Shopee tercatat otomatis, jadi tidak perlu ditulis lagi.</p></section>
+<section><h2>Catatan ${namaBulan(d.bulan)}</h2>${catatan ? `<table>${catatan}</table>` : '<p>Belum ada catatan bulan ini.</p>'}</section>
+<section><h2>Rekap ${d.tahun}</h2><div class="gulir"><table><tr><th>Bulan</th><th>Pesanan</th><th>Penjualan</th><th>Iklan</th><th>Laba bersih</th></tr>${setahun}</table></div>${lalu >= d.pertama.slice(0, 4) ? `<p><a href="${url(lalu + '-12')}">Lihat rekap ${lalu}</a></p>` : ''}</section>
+<section><h2>Penjualan per pesanan</h2>${jual ? `<div class="gulir"><table class="jual"><tr><th>Pesanan</th><th>Harga jual</th><th>Diterima</th><th>Laba<br>sebelum iklan</th></tr>${jual}</table></div>` : '<p>Belum ada pesanan bulan ini.</p>'}</section>${KAKI}</main>`,
+  `document.querySelectorAll('.hapus').forEach(f=>f.onsubmit=()=>confirm('Hapus catatan ini?'))`);
 }
 
 export const pesan = (judul, isi) => halaman(`<main><h1>${aman(judul)}</h1>${isi}</main>`);
@@ -84,15 +127,18 @@ export const pesan = (judul, isi) => halaman(`<main><h1>${aman(judul)}</h1>${isi
 const GAYA = `*{box-sizing:border-box}body{margin:0;background:#f3f4f8;color:#1a1b2f;font:16px/1.5 Roboto,system-ui,Arial,sans-serif}main,.isi{max-width:1000px;margin:auto;padding:20px 16px}
 .atas{background:#1a1b2f;color:#fff}.atas header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}h1{font-size:22px;margin:0 0 12px}.atas h1{margin:0}
 h2{font-size:17px;margin:0 0 12px}p{margin:0 0 12px}.atas p{margin:0}.atas strong{display:block;font-size:44px;line-height:1.2;margin:2px 0 6px}.atas small{color:#c3c5da;display:block;margin-top:8px}
-nav{display:inline-flex;background:#2a2c47;border-radius:10px;padding:4px;margin-bottom:20px}nav a{color:#fff;text-decoration:none;padding:8px 14px;border-radius:7px;font-size:14px}nav .aktif{background:#fff;color:#1a1b2f}
+.utama{display:flex;gap:24px;margin:-8px 0 20px;border-bottom:1px solid #3b3d5c}.utama a{color:#c3c5da;text-decoration:none;padding:10px 0;border-bottom:3px solid transparent;margin-bottom:-1px}.utama [aria-current]{color:#fff;font-weight:700;border-color:#ffc107}.tipis .isi{padding-bottom:0}.tipis .utama{margin-bottom:0;border:0}
+.pilih{display:inline-flex;background:#2a2c47;border-radius:10px;padding:4px;margin-bottom:20px}.pilih a{color:#fff;text-decoration:none;padding:8px 14px;border-radius:7px;font-size:14px}.pilih .aktif{background:#fff;color:#1a1b2f}
+.catat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;margin-bottom:12px}.catat label{display:grid;gap:4px;font-size:14px;color:#5a5d75}.catat input,.catat select{width:100%;min-height:46px;text-align:left}.catat .tombol{min-height:46px}
+.centang{display:flex;gap:10px;align-items:center;margin:0 0 6px}.centang input{width:20px;height:20px;margin:0}.hapus button{background:none;border:0;font:inherit;font-size:14px;color:#b3261e;text-decoration:underline;cursor:pointer;padding:10px 0}
 .k,small{color:#5a5d75;font-size:13px}.contoh{background:#fff3d6;color:#5c4300;padding:10px 12px;border-radius:8px;font-size:14px;overflow-wrap:anywhere}.contoh a{color:inherit;font-weight:700}.hijau{background:#dff5e3;color:#14532d}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.kpi div,section{background:#fff;border-radius:12px;padding:16px}.kpi small{display:block}.kpi b{display:block;font-size:21px}
 section{margin:12px 0}section>:last-child{margin-bottom:0}svg{display:block;width:100%;margin-bottom:8px}svg text{font-size:12px;fill:#5a5d75}svg line{stroke:#9a9cb3}.sentuh{fill:transparent}g:hover .sentuh{fill:#eceef5}.plus{fill:#2a78d6}.minus{fill:#d03b3b}
 .gulir{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:12px}th{font-size:13px;text-align:left;color:#5a5d75}td,th{padding:9px 0;border-top:1px solid #e4e6ef}tr:first-child>*{border-top:0}
 td:not(:first-child),th:not(:first-child){text-align:right;white-space:nowrap;padding-left:14px;font-variant-numeric:tabular-nums}td:first-child{min-width:130px}.total td{font-weight:700;border-top:2px solid #1a1b2f}
-input{width:120px;font:inherit;text-align:right;padding:9px 10px;border:1px solid #9a9cb3;border-radius:8px;background:#fff;color:inherit}
+input,select{width:120px;font:inherit;text-align:right;padding:9px 10px;border:1px solid #9a9cb3;border-radius:8px;background:#fff;color:inherit}
 .tombol{display:inline-block;background:#ffc107;color:#1a1b2f;font:inherit;font-weight:700;text-decoration:none;padding:10px 16px;border:0;border-radius:8px;cursor:pointer}.tombol:disabled{opacity:.6;cursor:wait}:focus-visible{outline:3px solid #2a78d6;outline-offset:2px}
-footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 0 24px}footer a{color:#1a1b2f;padding:6px 0}@media(max-width:560px){.atas strong{font-size:36px}svg text{font-size:24px}}`;
+footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 0 24px}footer a{color:#1a1b2f;padding:6px 0}@media(max-width:560px){.atas strong{font-size:36px}svg text{font-size:24px}.jual tr>:nth-child(3):not(:last-child){display:none}}`;
 
 function halaman(isi, skrip = '') {
   const nonce = crypto.randomUUID();

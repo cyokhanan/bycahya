@@ -9,16 +9,27 @@ export const tgl = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 export const hari = (mundur) => tgl(Date.now() - mundur * 86400000);
 const balik = (t) => t.split('-').reverse().join('-');
 
-function tugasBaru() {
-  const s = Math.floor(Date.now() / 1000);
-  return { mulai: Date.now(), tahap: 'daftar', jendela: [[s - 30 * 86400, s - 15 * 86400], [s - 15 * 86400, s]], cursor: '', sn: [], gagal: 0 };
+const RUTIN = 45, RIWAYAT = 180; // hari. Riwayat ditarik sekali saja, untuk mengisi pembukuan bulan-bulan sebelumnya.
+
+function tugasBaru(riwayat) {
+  const s = Math.floor(Date.now() / 1000), panjang = riwayat ? RIWAYAT : RUTIN, jendela = [], iklan = [];
+  for (let h = 0; h < panjang; h += 15) jendela.push([s - (h + 15) * 86400, s - h * 86400]);
+  for (let h = 0; h < (riwayat ? RIWAYAT : 30); h += 30) iklan.push([h + 29, h]);
+  return { mulai: Date.now(), tahap: 'daftar', panjang, jendela, iklan, cursor: '', sn: [], gagal: 0 };
 }
 
 const TAHAP = {
   async daftar(t, api) {
     if (!t.jendela.length) { t.sn = [...new Set(t.sn)]; t.tahap = 'rincian'; return 0; }
     const [dari, sampai] = t.jendela[0];
-    const r = await api('/api/v2/order/get_order_list', { time_range_field: 'create_time', time_from: dari, time_to: sampai, page_size: 100, cursor: t.cursor });
+    let r;
+    try {
+      r = await api('/api/v2/order/get_order_list', { time_range_field: 'create_time', time_from: dari, time_to: sampai, page_size: 100, cursor: t.cursor });
+    } catch (e) {
+      // Data lama boleh tidak tersedia; yang rutin tidak boleh gagal diam-diam.
+      if (dari * 1000 > Date.now() - (RUTIN + 1) * 86400000) throw e;
+      r = {};
+    }
     t.sn.push(...(r.order_list || []).map((o) => o.order_sn));
     t.cursor = r.more ? r.next_cursor : '';
     if (!r.more) t.jendela.shift();
@@ -48,7 +59,7 @@ const TAHAP = {
   async penghasilan(t, api, db, sisa) {
     const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE tgl >= ? AND cek < ? AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%UNPAID%' AND status NOT LIKE '%RETURN%'
       AND (bersih IS NULL OR cekStatus IS NOT status OR (status <> 'COMPLETED' AND cek < ?)) LIMIT ?`)
-      .bind(hari(30), t.mulai, Date.now() - 72000000, Math.min(5, sisa)).all();
+      .bind(hari(t.panjang || RUTIN), t.mulai, Date.now() - 72000000, Math.min(5, sisa)).all();
     if (!r.results.length) { t.tahap = 'iklan'; return 0; }
     const hasil = await Promise.all(r.results.map(async ({ sn }) => {
       try { return (await api('/api/v2/payment/get_escrow_detail', { order_sn: sn })).order_income.escrow_amount; } catch (e) { console.log(sn + ': ' + e.message); return null; }
@@ -60,9 +71,10 @@ const TAHAP = {
 
   // Gagal menarik iklan tidak boleh menggagalkan pesanan. Data iklan lama dibiarkan.
   async iklan(t, api, db) {
+    const [dari, sampai] = t.iklan?.shift() || [29, 0];
     let galatIklan = '';
     try {
-      const r = await api('/api/v2/ads/get_all_cpc_ads_daily_performance', { start_date: balik(hari(29)), end_date: balik(hari(0)) });
+      const r = await api('/api/v2/ads/get_all_cpc_ads_daily_performance', { start_date: balik(hari(dari)), end_date: balik(hari(sampai)) });
       const daftar = Array.isArray(r) ? r : (r && r.ads_performance_list) || [];
       if (!daftar.length) throw new Error('Shopee tidak mengirim data iklan.');
       await db.batch(daftar.map((d) => {
@@ -71,7 +83,9 @@ const TAHAP = {
           .bind(balik(d.date), Number(d.expense), d.impression || 0, d.clicks || 0, d.broad_order || 0, d.broad_gmv || 0);
       }));
     } catch (e) { galatIklan = e.message; }
-    await taruh(db, { galatIklan, terakhir: Date.now(), galat: '' });
+    if (sampai === 0) t.galatIklan = galatIklan;
+    if (t.iklan?.length) return 1;
+    await taruh(db, { galatIklan: t.galatIklan || '', terakhir: Date.now(), galat: '', ...(t.panjang === RIWAYAT ? { riwayat: true } : {}) });
     t.tahap = 'selesai';
     return 1;
   }
@@ -85,12 +99,12 @@ export async function putaran(env, { otomatis = false } = {}) {
   if (!await kunci(db)) return { selesai: false, pesan: 'Penarikan lain sedang berjalan', tunggu: true };
   let t;
   try {
-    const s = await ambil(db, 'tugas', 'terakhir', 'toko');
+    const s = await ambil(db, 'tugas', 'terakhir', 'toko', 'riwayat');
     if (!s.toko && otomatis) return { selesai: true, pesan: 'Toko belum terhubung' };
     t = s.tugas;
     if (!t || !TAHAP[t.tahap] || Date.now() - t.mulai > 7200000) {
-      if (otomatis && s.terakhir && Date.now() - s.terakhir < 3300000) return { selesai: true, pesan: 'Data masih baru' };
-      t = tugasBaru();
+      if (otomatis && s.riwayat && s.terakhir && Date.now() - s.terakhir < 3300000) return { selesai: true, pesan: 'Data masih baru' };
+      t = tugasBaru(!s.riwayat);
     }
     const api = await sambung(env);
     let sisa = JATAH, langkah = 0;

@@ -1,13 +1,16 @@
 // Dasbor byCahya: Shopee Open Platform v2 -> D1 -> halaman web. Semua di bawah /dashboard hanya untuk pemilik.
 import { pemilik } from './masuk.js';
-import { siapkan, taruh, kunci, lepas } from './simpan.js';
+import { siapkan, ambil, taruh, kunci, lepas } from './simpan.js';
 import { buatUrl, hubungkan } from './shopee.js';
 import { putaran } from './tarik.js';
 import { hitung, isianModal } from './hitung.js';
-import { PRODUK } from './produk.js';
-import { dasbor, modal, pesan, aman } from './tampil.js';
+import { PRODUK, riwayatModal, ubahModal } from './produk.js';
+import { buku, catat, berkas } from './buku.js';
+import { hari } from './tarik.js';
+import { dasbor, pembukuan, modal, pesan, aman } from './tampil.js';
 
 const angka = (t) => Number(String(t).replace(/\./g, ''));
+const bulanDari = (b) => /^20\d\d-(0[1-9]|1[0-2])$/.test(b || '') && b <= hari(0).slice(0, 7) ? b : hari(0).slice(0, 7);
 const pindah = (ke, kepala = {}) => new Response(null, { status: 303, headers: { Location: ke, ...kepala } });
 
 async function rute(req, env) {
@@ -24,8 +27,18 @@ async function rute(req, env) {
     for (const { kode } of PRODUK) { const isi = String(f.get(kode) ?? '').trim(); if (isi) baru[kode] = angka(isi); }
     const kemasan = angka(f.get('kemasan') || 0);
     if (![...Object.values(baru), kemasan].every((n) => Number.isFinite(n) && n >= 0)) return pesan('Belum tersimpan', '<p>Isi modal dengan angka saja.</p><p><a class="tombol" href="/dashboard/modal">Kembali</a></p>');
-    await taruh(env.DB, { modal: baru, kemasan });
+    const lama = riwayatModal(await ambil(env.DB, 'modalRiwayat', 'modal', 'kemasan'));
+    await taruh(env.DB, { modalRiwayat: ubahModal(lama, { modal: baru, kemasan }, hari(0), f.get('semua') === '1') });
     return pindah('/dashboard/modal?ok=1');
+  }
+  if (kirim && jalur === '/dashboard/pembukuan') {
+    const f = await req.formData(), tuju = (b, q) => pindah('/dashboard/pembukuan?bulan=' + b + '&' + q);
+    if (f.get('aksi') === 'hapus') {
+      await env.DB.prepare('DELETE FROM catatan WHERE id = ?').bind(Number(f.get('id')) || 0).run();
+      return tuju(bulanDari(f.get('bulan')), 'ok=hapus');
+    }
+    const r = await catat(env.DB, f);
+    return r.galat ? tuju(bulanDari(f.get('bulan')), 'galat=' + encodeURIComponent(r.galat)) : tuju(r.tgl.slice(0, 7), 'ok=tambah');
   }
   if (kirim) return new Response('Halaman tidak ditemukan', { status: 404 });
 
@@ -33,6 +46,8 @@ async function rute(req, env) {
     const n = Number(url.searchParams.get('hari'));
     return dasbor(await hitung(env.DB, [7, 14, 30].includes(n) ? n : 30));
   }
+  if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bulanDari(url.searchParams.get('bulan'))), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
+  if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bulanDari(url.searchParams.get('bulan'))));
   if (jalur === '/dashboard/modal') return modal(await isianModal(env.DB), url.searchParams.has('ok'));
   if (jalur === '/dashboard/hubungkan') {
     const tuju = await buatUrl(env, '/api/v2/shop/auth_partner', { redirect: url.origin + '/dashboard/terhubung' });
