@@ -1,0 +1,14 @@
+{
+  "name": "bycahya",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "bycahya" }],
+  // Tiap 10 menit: melanjutkan penarikan yang belum selesai, atau mulai baru bila data sudah berumur 1 jam.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "vars": { "PARTNER_ID": "2062408", "HOST": "https://partner.shopeemobile.com" },
+  // PARTNER_KEY, TIM, AUD, dan EMAIL diisi sebagai Secret di Cloudflare, tidak pernah di berkas ini.
+  "keep_vars": true,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

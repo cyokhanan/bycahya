@@ -1,0 +1,1 @@
+{ "name": "bycahya", "private": true, "type": "module", "scripts": { "deploy": "wrangler deploy", "uji": "node uji/uji.mjs" }, "devDependencies": { "wrangler": "^4.177.0" } }
