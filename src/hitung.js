@@ -43,7 +43,7 @@ export async function hitung(db, periode) {
     for (const i of barang) {
       h.omzet += i.omzet;
       h.harian[b.tgl] = (h.harian[b.tgl] || 0) + i.omzet;
-      const x = h.produk[i.sku] ||= { nama: i.nama, variasi: i.variasi, qty: 0, omzet: 0, laba: 0, lengkap: true };
+      const x = h.produk[i.sku] ||= { jenis: i.jenis.nama, variasi: i.variasi, qty: 0, omzet: 0, laba: 0, lengkap: true };
       x.qty += i.qty;
       x.omzet += i.omzet;
       if (!i.lengkap) {
