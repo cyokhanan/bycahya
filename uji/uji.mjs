@@ -32,7 +32,7 @@ const f=(p,o={},tok=jwt())=>fetch(W+p,{redirect:'manual',...o,headers:{...(tok?{
 const semua=async()=>{let n=0,r;do{const c=calls;r=await(await post('/dashboard/perbarui')).json();assert(calls-c<=31,'panggilan '+(calls-c));if(r.galat)return r;n++}while(!r.selesai&&n<30);return{...r,n}};
 try{
  for(let i=0;;i++){try{await fetch(W);break}catch{if(i>80)throw Error('dev tidak jalan '+log);await new Promise(r=>setTimeout(r,500))}}
- let r=await fetch(W);assert((await r.text()).includes('href="/dashboard"'));assert.equal((await fetch(W+'/portofolio/')).status,200);
+ let r=await fetch(W);{const h=await r.text();assert(h.includes('href="/dashboard"')&&!h.includes('Hanya akun pemilik'));for(const m of h.matchAll(/(?:src|href|srcset)="(\/aset[^"]+)"/g))assert.equal((await fetch(W+m[1])).status,200,m[1]);assert(r.headers.get('content-security-policy').includes("default-src 'none'"));for(const p of['/portofolio','/portofolio/','/portofolio/index.html']){const q=await fetch(W+p,{redirect:'manual'});assert.equal(q.status,301,p);assert.equal(q.headers.get('location'),'/')}assert.notEqual((await fetch(W+'/portofolio/assets/profile.jpeg')).headers.get('content-type'),'image/jpeg')}
  // akses ditolak
  const H=await(async()=>jwt())();
  for(const[n,t]of Object.entries({tanpa:'',kunciLain:jwt({},lain),kedaluwarsa:jwt({exp:1}),email:jwt({email:'lain@x.com'}),aud:jwt({aud:['z']}),iss:jwt({iss:'https://jahat'}),none:jwt({},privateKey,'none'),rusak:'a.b.c'}))for(const p of['/dashboard','/dashboard/','/dashboard/modal','/dashboard/hubungkan'])assert.equal((await f(p,{},t)).status,403,n+p);

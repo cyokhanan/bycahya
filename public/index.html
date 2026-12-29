@@ -1,31 +1,68 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Masuk | byCahya</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;grid-template-rows:1fr auto;background:#1a1b2f;color:#fff;font:17px/1.6 Roboto,system-ui,sans-serif}
-main{width:100%;max-width:440px;margin:auto;padding:32px 24px}
-h1{font-size:44px;line-height:1.1;margin:0 0 12px}
-p{margin:0 0 28px;color:#c3c5da}
-.masuk{display:flex;align-items:center;justify-content:center;min-height:54px;background:#ffc107;color:#1a1b2f;font-weight:700;text-decoration:none;border-radius:10px}
-.masuk:hover{background:#ffd04a}
-a:focus-visible{outline:3px solid #fff;outline-offset:3px}
-small{display:block;margin-top:16px;color:#c3c5da;font-size:14px}
-footer{padding:20px 24px;text-align:center}
-footer a{color:#c3c5da}
-</style>
+<title>byCahya | Aplikasi web, mobile, dan produk cetak 3D</title>
+<meta name="description" content="byCahya adalah usaha milik Cahya Yokhanan yang membuat aplikasi web dan mobile serta produk cetak 3D.">
+<link rel="canonical" href="https://bycahya.site/">
+<meta property="og:title" content="byCahya">
+<meta property="og:description" content="Aplikasi web, mobile, dan produk cetak 3D oleh Cahya Yokhanan.">
+<meta property="og:image" content="https://bycahya.site/aset/bagikan.jpg">
+<meta property="og:url" content="https://bycahya.site/">
+<meta property="og:type" content="website">
+<link rel="icon" href="/aset/ikon.svg" type="image/svg+xml">
+<link rel="preload" href="/aset/familjen.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/aset/gaya.css">
 </head>
 <body>
+<a class="lewati" href="#profil">Langsung ke profil</a>
+<div class="pembuka">
+  <header>
+    <a class="merek" href="/">byCahya</a>
+    <nav aria-label="Menu utama"><a href="#profil">Profil</a><a href="#karya">Karya</a><a href="#kontak">Kontak</a></nav>
+    <a class="tombol" href="/dashboard">Dashboard</a>
+  </header>
+  <picture><source media="(max-width:820px)" srcset="/aset/cahya-yokhanan-kecil.webp"><img src="/aset/cahya-yokhanan.webp" width="1600" height="1600" alt="Cahya Yokhanan duduk di kursi, mengenakan jas hitam" fetchpriority="high"></picture>
+  <div class="judul">
+    <h1>Membangun aplikasi dan produk, dari rancangan sampai dipakai.</h1>
+    <p>byCahya adalah usaha milik Cahya Yokhanan di bidang pengembangan web dan mobile serta produk cetak 3D.</p>
+    <a class="tombol" href="mailto:cyokhanan@gmail.com">Kirim email</a>
+  </div>
+</div>
 <main>
-<h1>byCahya</h1>
-<p>Dasbor penjualan, laba, iklan, dan stok toko.</p>
-<a class="masuk" href="/dashboard">Masuk ke dasbor</a>
-<small>Hanya akun pemilik toko yang bisa membuka dasbor.</small>
+  <section id="profil">
+    <h2>Profil</h2>
+    <div>
+      <p class="besar">Satu orang memegang seluruh prosesnya: memahami kebutuhan, merancang, membuat, lalu memperbaiki setelah dipakai.</p>
+      <p>Cahya Yokhanan berlatar belakang Teknik Informatika. Fokusnya membuat perangkat lunak yang menghemat waktu penggunanya, dari sistem penilaian, pengelolaan restoran, sampai pemantauan penjualan toko.</p>
+      <p>Cara kerja yang sama dipakai untuk barang fisik. Lewat merek LUX VAULT, byCahya merancang dan mencetak produk 3D yang dijual di Shopee.</p>
+    </div>
+  </section>
+  <section id="layanan">
+    <h2>Bidang kerja</h2>
+    <dl>
+      <div><dt>Aplikasi web</dt><dd>Sistem pengelolaan data, dasbor, dan laporan dengan Laravel, Tailwind, dan JavaScript.</dd></div>
+      <div><dt>Aplikasi mobile</dt><dd>Aplikasi dengan Ionic yang terhubung ke API Laravel.</dd></div>
+      <div><dt>Data dan otomasi</dt><dd>Penarikan data lewat API, perhitungan otomatis, dan klasifikasi dengan Python.</dd></div>
+      <div><dt>Produk cetak 3D</dt><dd>Perancangan dan produksi barang fungsional berbahan PETG dengan merek LUX VAULT.</dd></div>
+    </dl>
+  </section>
+  <section id="karya">
+    <h2>Karya</h2>
+    <ul>
+      <li><h3>Dasbor penjualan toko</h3><p>Menarik pesanan, stok, dan biaya iklan dari Shopee, lalu menghitung laba bersih setiap hari.</p><small>JavaScript, Cloudflare Workers</small></li>
+      <li><h3>Holder HP untuk net lapangan</h3><p>Dudukan dua HP yang diselipkan di atas net untuk merekam tenis, padel, dan badminton.</p><small>Cetak 3D, PETG</small></li>
+      <li><h3>Evaluasi anggota paduan suara</h3><p>Menilai hasil latihan dan memberi rekomendasi kelayakan anggota untuk mengikuti lomba.</p><small>Python, dasbor web</small></li>
+      <li><h3>RiviFood</h3><p>Mengelola menu, kategori, pelanggan, dan pesanan restoran, lengkap dengan laporannya.</p><small>Laravel, Tailwind</small></li>
+      <li><h3>HealingYuk</h3><p>Aplikasi mobile untuk mencatat tempat liburan yang sudah dan ingin dikunjungi.</p><small>Ionic, Laravel</small></li>
+    </ul>
+  </section>
 </main>
-<footer><a href="portofolio/">Lihat portofolio Cahya</a></footer>
+<footer id="kontak">
+  <h2>Punya kebutuhan aplikasi atau produk?</h2>
+  <a class="surel" href="mailto:cyokhanan@gmail.com">cyokhanan@gmail.com</a>
+  <div><a href="https://linkedin.com/in/cahya-yokhanan/" rel="noopener">LinkedIn</a><a href="https://github.com/cyokhanan" rel="noopener">GitHub</a><a href="/dashboard">Dashboard</a><span>byCahya, 2026</span></div>
+</footer>
 </body>
 </html>
