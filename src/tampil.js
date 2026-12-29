@@ -44,7 +44,6 @@ export function dasbor(h) {
   const nama = (x, sku) => `${aman(String(x.nama).slice(0, 60))}<br><small>${aman((sku || '-') + (x.variasi ? ' / ' + x.variasi : ''))}</small>`;
   const produk = Object.entries(h.produk).sort((a, b) => b[1].omzet - a[1].omzet).map(([sku, x]) =>
     `<tr><td>${nama(x, sku)}</td><td>${x.qty}</td><td>${rupiah(x.omzet)}</td><td>${x.lengkap ? rupiah(x.laba) : 'Belum lengkap'}</td><td>${x.lengkap && x.laba > 0 ? koma(x.omzet / x.laba) : '-'}</td></tr>`).join('');
-  const stok = h.stok.map((x) => `<tr><td>${nama(x, x.sku)}</td><td>Sisa ${x.stok}</td></tr>`).join('');
   const catatan = [];
   if (!h.terhubung) catatan.push('Toko belum terhubung. <a href="/dashboard/hubungkan">Hubungkan toko</a>');
   if (h.galat) catatan.push('Penarikan terakhir gagal, angka memakai data sebelumnya. Pesan: ' + aman(h.galat));
@@ -60,7 +59,7 @@ ${catatan.map((c) => `<p class="contoh">${c}</p>`).join('')}
 <section><h2>Laba bersih per hari</h2>${grafik(hr, bersih)}</section><section><h2>Omzet per hari</h2>${grafik(hr, h.harian)}</section>
 <section><h2>Ke mana uang penjualan pergi</h2><table>${rincian}</table><p class="k">Hanya menghitung pesanan yang modal dan penghasilannya sudah lengkap. Kemasan ${rupiah(h.kemasan)} per pesanan.</p></section>
 <section><h2>Laba per variasi</h2><div class="gulir"><table><tr><th>Produk</th><th>Terjual</th><th>Omzet</th><th>Laba sebelum iklan</th><th>ROAS impas</th></tr>${produk}</table></div></section>
-<section><h2>Stok 10 atau kurang</h2>${stok ? `<table>${stok}</table>` : '<p>Tidak ada.</p>'}</section>${menu('/dashboard')}</main>`,
+${menu('/dashboard')}</main>`,
   `document.querySelectorAll('svg g').forEach(g=>{g.onpointerenter=g.onclick=()=>{g.parentNode.nextElementSibling.textContent=g.firstChild.textContent}});
 const b=document.getElementById('baru'),s=document.getElementById('info');
 b.onclick=async()=>{b.disabled=true;s.textContent='Memulai...';

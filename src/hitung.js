@@ -5,7 +5,7 @@ import { PRODUK, KEMASAN, kenali, modalProduk } from './produk.js';
 export async function hitung(db, periode) {
   const awal = hari(periode - 1), akhir = hari(0);
   const [s, p, a] = await Promise.all([
-    ambil(db, 'modal', 'kemasan', 'stok', 'terakhir', 'galat', 'galatIklan', 'toko'),
+    ambil(db, 'modal', 'kemasan', 'terakhir', 'galat', 'galatIklan', 'toko'),
     db.prepare('SELECT sn, tgl, status, barang, bersih FROM pesanan WHERE tgl >= ? AND tgl <= ?').bind(awal, akhir).all(),
     db.prepare('SELECT tgl, biaya, omzet FROM iklan WHERE tgl >= ? AND tgl <= ?').bind(awal, akhir).all()
   ]);
@@ -13,8 +13,7 @@ export async function hitung(db, periode) {
   const h = {
     periode, kemasan, omzet: 0, laba: 0, harian: {}, labaHarian: {}, pesanan: 0, batal: 0, produk: {}, tanpaModal: new Set(), tanpaPenghasilan: 0,
     lengkap: { omzet: 0, potongan: 0, modal: 0, kemasan: 0 }, iklan: 0, iklanHarian: {}, omzetIklan: 0, adaIklan: a.results.length > 0,
-    terakhir: s.terakhir, galat: s.galat, galatIklan: s.galatIklan, terhubung: !!s.toko,
-    stok: (s.stok || []).filter((x) => kenali(x.sku) && x.stok <= 10).sort((x, y) => x.stok - y.stok)
+    terakhir: s.terakhir, galat: s.galat, galatIklan: s.galatIklan, terhubung: !!s.toko
   };
   for (const b of p.results) {
     const barang = JSON.parse(b.barang).filter((i) => kenali(i.sku));

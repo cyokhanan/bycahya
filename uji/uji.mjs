@@ -46,7 +46,7 @@ try{
  assert((await(await f('/dashboard/terhubung?code=a&shop_id=8',ck)).text()).includes('toko lain'));
  // tarik (token pertama hampir habis -> diperbarui)
  r=await semua();assert(r.selesai,JSON.stringify(r)+log);console.log('putaran',r.n,'token',segar);assert.equal(segar,2);
- h=await(await f('/dashboard')).text();assert(h.includes('Modal belum diisi untuk: Fidget toy clicker')&&!h.includes('POKE')&&!h.includes('Pokemon')&&h.includes('KC-08p')&&!h.includes('Holder <b>'));
+ h=await(await f('/dashboard')).text();assert(h.includes('Modal belum diisi untuk: Fidget toy clicker')&&!h.includes('POKE')&&!h.includes('Pokemon')&&!h.includes('Stok')&&!h.includes('Holder <b>'));
  // modal
  h=await(await f('/dashboard/modal')).text();assert(h.includes('name="PH-01"')&&h.includes('value="20000"')&&h.includes('value="5000"'));
  assert.equal((await post('/dashboard/modal',new URLSearchParams([['PH-01','20.000'],['KC-','6000'],['kemasan','5000']]))).status,303);assert((await(await post('/dashboard/modal',new URLSearchParams([['PH-01','abc'],['kemasan','1']]))).text()).includes('Belum tersimpan'));

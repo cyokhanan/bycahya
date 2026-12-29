@@ -11,7 +11,7 @@ const balik = (t) => t.split('-').reverse().join('-');
 
 function tugasBaru() {
   const s = Math.floor(Date.now() / 1000);
-  return { mulai: Date.now(), tahap: 'daftar', jendela: [[s - 30 * 86400, s - 15 * 86400], [s - 15 * 86400, s]], cursor: '', sn: [], offset: 0, item: [], model: [], stok: [], gagal: 0 };
+  return { mulai: Date.now(), tahap: 'daftar', jendela: [[s - 30 * 86400, s - 15 * 86400], [s - 15 * 86400, s]], cursor: '', sn: [], gagal: 0 };
 }
 
 const TAHAP = {
@@ -49,7 +49,7 @@ const TAHAP = {
     const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE tgl >= ? AND cek < ? AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%UNPAID%' AND status NOT LIKE '%RETURN%'
       AND (bersih IS NULL OR cekStatus IS NOT status OR (status <> 'COMPLETED' AND cek < ?)) LIMIT ?`)
       .bind(hari(30), t.mulai, Date.now() - 72000000, Math.min(5, sisa)).all();
-    if (!r.results.length) { t.tahap = 'item'; return 0; }
+    if (!r.results.length) { t.tahap = 'iklan'; return 0; }
     const hasil = await Promise.all(r.results.map(async ({ sn }) => {
       try { return (await api('/api/v2/payment/get_escrow_detail', { order_sn: sn })).order_income.escrow_amount; } catch (e) { console.log(sn + ': ' + e.message); return null; }
     }));
@@ -58,35 +58,7 @@ const TAHAP = {
     return hasil.length;
   },
 
-  async item(t, api) {
-    const r = await api('/api/v2/product/get_item_list', { offset: t.offset, page_size: 100, item_status: 'NORMAL' });
-    t.item.push(...(r.item || []).map((i) => i.item_id));
-    t.offset = r.next_offset;
-    if (!r.has_next_page) t.tahap = 'info';
-    return 1;
-  },
-
-  async info(t, api) {
-    if (!t.item.length) { t.tahap = 'model'; return 0; }
-    const r = await api('/api/v2/product/get_item_base_info', { item_id_list: t.item.slice(0, 50).join(',') });
-    for (const i of r.item_list) {
-      if (i.has_model) t.model.push([i.item_id, i.item_name]);
-      else if (kenali(i.item_sku)) t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
-    }
-    t.item = t.item.slice(50);
-    return 1;
-  },
-
-  async model(t, api, db) {
-    if (!t.model.length) { await taruh(db, { stok: t.stok }); t.tahap = 'iklan'; return 0; }
-    const [id, nama] = t.model[0];
-    const r = await api('/api/v2/product/get_model_list', { item_id: id });
-    t.stok.push(...r.model.filter((m) => kenali(m.model_sku)).map((m) => ({ sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
-    t.model.shift();
-    return 1;
-  },
-
-  // Gagal menarik iklan tidak boleh menggagalkan pesanan dan stok. Data iklan lama dibiarkan.
+  // Gagal menarik iklan tidak boleh menggagalkan pesanan. Data iklan lama dibiarkan.
   async iklan(t, api, db) {
     let galatIklan = '';
     try {
@@ -105,7 +77,7 @@ const TAHAP = {
   }
 };
 
-const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', item: 'Membaca produk', info: 'Membaca produk', model: 'Membaca stok', iklan: 'Membaca iklan', selesai: 'Selesai' };
+const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', iklan: 'Membaca iklan', selesai: 'Selesai' };
 
 // Satu putaran penarikan. Bila belum selesai, posisi terakhir disimpan dan dilanjutkan pada putaran berikutnya.
 export async function putaran(env, { otomatis = false } = {}) {
@@ -116,7 +88,7 @@ export async function putaran(env, { otomatis = false } = {}) {
     const s = await ambil(db, 'tugas', 'terakhir', 'toko');
     if (!s.toko && otomatis) return { selesai: true, pesan: 'Toko belum terhubung' };
     t = s.tugas;
-    if (!t || t.tahap === 'selesai' || Date.now() - t.mulai > 7200000) {
+    if (!t || !TAHAP[t.tahap] || Date.now() - t.mulai > 7200000) {
       if (otomatis && s.terakhir && Date.now() - s.terakhir < 3300000) return { selesai: true, pesan: 'Data masih baru' };
       t = tugasBaru();
     }
