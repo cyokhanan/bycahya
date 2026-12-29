@@ -1,5 +1,6 @@
 import { ambil, taruh, kunci, lepas } from './simpan.js';
 import { sambung } from './shopee.js';
+import { kenali } from './produk.js';
 
 const BATAL = /CANCEL|UNPAID|RETURN/;
 const JATAH = 26; // panggilan Shopee per putaran; paket gratis membatasi 50 permintaan keluar termasuk database
@@ -27,7 +28,8 @@ const TAHAP = {
   async rincian(t, api, db) {
     if (!t.sn.length) { t.tahap = 'penghasilan'; return 0; }
     const r = await api('/api/v2/order/get_order_detail', { order_sn_list: t.sn.slice(0, 50).join(','), response_optional_fields: 'item_list' });
-    const baris = r.order_list.map((o) => {
+    const milik = (o) => o.item_list.some((i) => kenali(i.model_sku || i.item_sku));
+    const baris = r.order_list.filter(milik).map((o) => {
       const total = o.item_list.reduce((a, i) => a + i.model_discounted_price * i.model_quantity_purchased, 0);
       // Penghasilan dan kemasan dibagi ke tiap barang menurut porsi harganya.
       const barang = o.item_list.map((i) => ({
@@ -69,7 +71,7 @@ const TAHAP = {
     const r = await api('/api/v2/product/get_item_base_info', { item_id_list: t.item.slice(0, 50).join(',') });
     for (const i of r.item_list) {
       if (i.has_model) t.model.push([i.item_id, i.item_name]);
-      else t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
+      else if (kenali(i.item_sku)) t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
     }
     t.item = t.item.slice(50);
     return 1;
@@ -79,7 +81,7 @@ const TAHAP = {
     if (!t.model.length) { await taruh(db, { stok: t.stok }); t.tahap = 'iklan'; return 0; }
     const [id, nama] = t.model[0];
     const r = await api('/api/v2/product/get_model_list', { item_id: id });
-    t.stok.push(...r.model.map((m) => ({ sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
+    t.stok.push(...r.model.filter((m) => kenali(m.model_sku)).map((m) => ({ sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
     t.model.shift();
     return 1;
   },
