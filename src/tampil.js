@@ -1,5 +1,5 @@
 import { hari } from './tarik.js';
-import { KATEGORI, KELOMPOK, RINCI, diterima, labaJual, labaBersih } from './buku.js';
+import { KATEGORI, KELOMPOK, RINCI, diterima, labaJual, labaBersih, hasilRetur } from './buku.js';
 import { PRODUK } from './produk.js';
 import { GAYA, ikon } from './gaya.js';
 import { NAMA, LIHAT, tanggal, namaBulan, geser, titik, jumlahkan } from './periode.js';
@@ -16,7 +16,7 @@ const kosong = (isi) => `<p class="kosong">${isi}</p>`;
 
 const STATUS = { UNPAID: 'Belum dibayar', READY_TO_SHIP: 'Siap dikirim', PROCESSED: 'Diproses', RETRY_SHIP: 'Kirim ulang', SHIPPED: 'Dikirim', TO_CONFIRM_RECEIVE: 'Menunggu diterima', IN_CANCEL: 'Proses batal', CANCELLED: 'Dibatalkan', TO_RETURN: 'Retur', COMPLETED: 'Selesai' };
 
-const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
+const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/dana', 'Dana', 'dana'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
 const AKUN = [['/dashboard/hubungkan', 'Hubungkan toko', 'tautan'], ['/cdn-cgi/access/logout', 'Keluar', 'keluar']];
 
 // Kerangka semua halaman: menu, judul, tombol utama, lalu isinya.
@@ -25,7 +25,7 @@ function kerangka(jalur, { status = '', aksi = '' }, isi, skrip) {
   return halaman(judul, `<a class="lewati" href="#isi">Langsung ke isi</a><div class="samping"><a class="merek" href="/">byCahya</a><nav class="menu" aria-label="Halaman">${HALAMAN.map(([u, n, i]) => `<a href="${u}"${u === jalur ? ' aria-current="page"' : ''}>${ikon(i)}${n}</a>`).join('')}</nav>
 <div class="akun">${AKUN.map(([u, n, i]) => `<a href="${u}">${ikon(i)}${n}</a>`).join('')}</div></div>
 <main class="isi" id="isi"><div class="kepala"><div><h1>${judul}</h1>${status}</div>${aksi}</div>
-${isi}<div class="kaki">${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
+${isi}<div class="kaki"><a href="/dashboard/modal">Modal</a>${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
 }
 
 // Grafik batang per hari atau per bulan. Nilai minus digambar ke bawah garis nol.
@@ -74,13 +74,14 @@ function butirSaldo(s, galat, harian = {}) {
 
 const catatanModal = (set) => (set.size ? info('Modal belum diisi untuk: ' + aman([...set].join(', ')) + '. Sementara dianggap Rp0, jadi labanya terlihat terlalu besar. <a href="/dashboard/modal">Isi modal</a>') : '');
 const catatanIklan = (t) => (t ? info(`Data iklan baru tersedia sejak ${tanggal(t)}. Laba sebelum tanggal itu belum dikurangi biaya iklan.`) : '');
-const catatanRetur = (n) => (n ? info(`${n} pesanan sedang diproses retur dan belum dihitung sampai ada keputusan dari Shopee.`) : '');
+const catatanRetur = (n) => (n ? info(`${n} retur masih diproses dan belum dihitung sampai ada keputusan dari Shopee. <a href="/dashboard/dana">Lihat retur</a>`) : '');
 
 export function dasbor(h) {
   const T = h.total, P = h.periode, hasil = labaBersih(T), G = titik(P, h.mulai), banyak = G.daftar.length > 1, tiap = (f) => Object.fromEntries(Object.entries(h.dalam).map(([t, x]) => [t, f(x)]));
-  const persen = (n) => (T.omzet ? Math.round(n / T.omzet * 100) + '%' : '-'), lain = T.masuk - T.modalLuar - T.keluar;
+  const persen = (n) => (T.omzet ? Math.round(n / T.omzet * 100) + '%' : '-'), balik = hasilRetur(T), lain = T.masuk - T.modalLuar - T.keluar;
   const rincian = [['Dipotong Shopee', T.dipotong], ['Modal barang', T.modal], ['Kemasan', T.kemasan], ['Iklan dan PPN', T.iklan + T.ppn]]
     .map(([n, v]) => `<tr><td>${n}</td><td class="bagian sembunyi"><svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${T.omzet ? Math.max(0, Math.min(100, v / T.omzet * 100)).toFixed(1) : 0}" height="1"/></svg></td><td>${rupiah(-v)}</td><td>${persen(v)}</td></tr>`).join('') +
+    (balik ? `<tr><td>Retur dan batal</td><td class="sembunyi"></td><td>${rupiah(balik)}</td><td>${persen(Math.abs(balik))}</td></tr>` : '') +
     (lain ? `<tr><td>Catatan lain</td><td class="sembunyi"></td><td>${rupiah(lain)}</td><td>${persen(Math.abs(lain))}</td></tr>` : '');
   const produk = Object.entries(h.produk).sort((a, b) => b[1].omzet - a[1].omzet).map(([sku, x]) =>
     `<tr><td>${aman(x.variasi || x.jenis)}<small>${aman(x.variasi ? x.jenis : sku)}</small></td><td>${x.qty}</td><td class="sembunyi">${rupiah(x.omzet)}</td><td${warna(x.laba)}>${x.tanpaModal ? 'Isi modal' : rupiah(x.laba)}</td><td class="sembunyi">${x.tanpaModal ? '-' : rupiah(x.laba / x.qty)}</td><td>${!x.tanpaModal && x.laba > 0 ? koma(roasImpas(x.omzet, x.laba, h.ppn)) : '-'}</td></tr>`).join('');
@@ -108,8 +109,8 @@ throw Error('Penarikan belum selesai. Coba lagi beberapa menit.')}catch(e){s.tex
 export function pesanan(d) {
   const P = d.periode, url = (k) => `/dashboard/pesanan?${P.kueri}${k === 'semua' ? '' : '&status=' + k}`;
   const uang = (n, v) => (n.dihitung ? rupiah(v) : '-');
-  const lencana = (n) => `<span class="st ${n.kelompok}">${STATUS[n.status] || aman(n.status)}</span>`;
-  const baris = d.daftar.map((n) => `<tr><td>${n.barang.map((i) => aman(i.jenis.nama + (i.variasi ? ', ' + i.variasi : '') + (i.qty > 1 ? ' x' + i.qty : ''))).join('<br>')}<small>${tanggal(n.tgl)}, ${aman(n.sn)}</small><span class="hp">${lencana(n).replace('class="st', 'class="st kecil')}</span></td><td class="sembunyi kiri">${lencana(n)}</td><td>${rupiah(n.omzet)}</td><td class="sembunyi">${uang(n, n.omzet - n.dipotong)}</td><td${n.dihitung ? warna(n.laba) : ''}>${n.dihitung && n.barang.some((i) => i.tanpaModal) ? 'Isi modal' : uang(n, n.laba)}${n.dihitung && n.perkiraan ? '<small>perkiraan</small>' : ''}</td></tr>`).join('');
+  const lencana = (n) => `<span class="st ${n.kelompok}">${n.kelompok === 'retur' ? 'Retur' : STATUS[n.status] || aman(n.status)}</span>`;
+  const baris = d.daftar.map((n) => `<tr><td>${n.barang.map((i) => aman(i.jenis.nama + (i.variasi ? ', ' + i.variasi : '') + (i.qty > 1 ? ' x' + i.qty : ''))).join('<br>')}<small>${tanggal(n.tgl)}, ${aman(n.sn)}</small><span class="hp">${lencana(n).replace('class="st', 'class="st kecil')}</span></td><td class="sembunyi kiri">${lencana(n)}</td><td>${rupiah(n.omzet)}</td><td class="sembunyi">${n.retur && !n.retur.tunggu ? rupiah(n.retur.dana) : uang(n, n.omzet - n.dipotong)}</td><td${n.dihitung ? warna(n.laba) : n.retur ? warna(n.retur.hasil) : ''}>${n.dihitung && n.barang.some((i) => i.tanpaModal) ? 'Isi modal' : n.retur ? (n.retur.tunggu ? 'Menunggu' : rupiah(n.retur.hasil)) : uang(n, n.laba)}${n.dihitung && n.perkiraan ? '<small>perkiraan</small>' : ''}</td></tr>`).join('');
   return kerangka('/dashboard/pesanan', { status: `<p class="status">${P.label}</p>` }, `${pilihPeriode('/dashboard/pesanan', P, d.mulai, d.pilih === 'semua' ? {} : { status: d.pilih })}
 ${catatanModal(d.tanpaModal)}
 <nav class="angka saring" aria-label="Status pesanan">${Object.entries(KELOMPOK).filter(([k]) => k !== 'belum' || d.jumlah[k] || d.pilih === k).map(([k, n]) => `<a href="${url(k)}"${k === d.pilih ? ' aria-current="true"' : ''}><small>${n}</small><b>${k === 'semua' ? `<strong>${d.jumlah[k]}</strong>` : d.jumlah[k]}</b></a>`).join('')}</nav>
@@ -132,6 +133,30 @@ ${d.galatIklan ? info('Biaya iklan gagal ditarik, angkanya memakai data sebelumn
 <section class="panel"><h2>Data per ${G.satuan}</h2>${baris ? `<div class="gulir"><table><tr><th>${G.satuan === 'bulan' ? 'Bulan' : 'Tanggal'}</th><th>Biaya</th><th class="sembunyi">Dilihat</th><th>Klik</th><th>Pesanan</th><th class="sembunyi">Penjualan</th><th>ROAS</th></tr>${baris}</table></div>` : kosong('Belum ada data iklan di periode ini.')}</section>`, GERAK);
 }
 
+const ALASAN = {
+  NOT_RECEIPT: 'Paket tidak diterima', WRONG_ITEM: 'Barang salah', SELLER_SENT_WRONG_ITEM: 'Barang salah', ITEM_WRONGDAMAGED: 'Barang salah atau rusak', ITEM_DAMAGED: 'Barang rusak', PHYSICAL_DMG: 'Rusak fisik', FUNCTIONAL_DMG: 'Tidak berfungsi', BROKEN_PRODUCTS: 'Barang pecah', DAMAGED_PACKAGE: 'Kemasan rusak', DAMAGED_OTHERS: 'Barang rusak', SCRATCHED: 'Barang tergores',
+  DIFFERENT_DESCRIPTION: 'Tidak sesuai deskripsi', EXPECTATION_FAILED: 'Tidak sesuai harapan', ITEM_NOT_FIT: 'Ukuran tidak cocok', SIZE_DEVIATION: 'Ukuran tidak sesuai', ITEM_MISSING: 'Barang kurang', ITEM_FAKE: 'Dianggap tidak asli', CHANGE_MIND: 'Berubah pikiran', CHANGE_OF_MIND: 'Berubah pikiran', MUTUAL_AGREE: 'Kesepakatan bersama', USED: 'Barang bekas pakai', SUSPICIOUS_PARCEL: 'Paket mencurigakan', OTHER: 'Lainnya', NO_REASON: 'Tanpa alasan', NONE: 'Tanpa alasan'
+};
+const alasan = (a) => ALASAN[a] || (a ? aman(a[0] + a.slice(1).toLowerCase().replace(/_/g, ' ')) : 'Alasan belum tercatat');
+const PUTUSAN = { REQUESTED: 'Diajukan pembeli', PROCESSING: 'Sedang diproses', JUDGING: 'Ditinjau Shopee', SELLER_DISPUTE: 'Anda ajukan banding', ACCEPTED: 'Disetujui', REFUND_PAID: 'Dana dikembalikan', CLOSED: 'Ditutup', CANCELLED: 'Dibatalkan pembeli' };
+const MUTASI = { pesanan: 'Penghasilan pesanan', retur: 'Retur', sesuai: 'Penyesuaian Shopee', afiliasi: 'Komisi afiliasi', iklan: 'Isi saldo iklan', tarik: 'Penarikan ke rekening' };
+
+export function dana(d, { ok }) {
+  const P = d.periode, T = d.total, R = d.retur.filter((n) => !n.retur.tunggu), hasil = R.reduce((a, n) => a + n.retur.hasil, 0), nama = (n) => n.barang.map((i) => aman(i.jenis.nama + (i.variasi ? ', ' + i.variasi : '') + (i.qty > 1 ? ' x' + i.qty : ''))).join('<br>');
+  const pilihBarang = (x) => (x.batal || x.tunggu || !x.rsn ? '-' : `<form method="post" class="nasib"><input type="hidden" name="rsn" value="${aman(x.rsn)}"><input type="hidden" name="kembali" value="${aman(P.kueri)}"><select name="barang" aria-label="Kondisi barang"><option value="kembali"${x.barang === 'kembali' ? ' selected' : ''}>Bisa dijual lagi</option><option value="hilang"${x.barang === 'hilang' ? ' selected' : ''}>Hilang atau rusak</option></select><noscript><button>Simpan</button></noscript></form>`);
+  const baris = d.retur.map((n) => { const x = n.retur; return `<tr><td>${nama(n)}<small>${x.batal ? 'Pesanan batal' : alasan(x.alasan)}. ${x.batal ? tanggal(n.tgl) : (PUTUSAN[x.status] || 'Sedang diproses') + ' ' + tanggal(n.tglRetur)}</small><small>${aman(n.sn)}</small>${x.status === 'REQUESTED' && x.batas > Date.now() ? `<small class="rugi">Tanggapi sebelum ${jam(x.batas)}</small>` : ''}<div class="hp">${pilihBarang(x) === '-' ? '' : pilihBarang(x)}</div></td><td class="sembunyi">${x.pembeli ? rupiah(x.pembeli) : '-'}</td><td${warna(x.dana)}>${x.tunggu ? 'Menunggu' : rupiah(x.dana)}</td><td class="sembunyi">${pilihBarang(x)}</td><td${warna(x.hasil)}>${x.tunggu ? '-' : rupiah(x.hasil)}</td></tr>`; }).join('');
+  const mutasi = d.mutasi.slice(0, 300).map((m) => `<tr><td>${aman(m.nama || (m.sn && m.jenis !== 'tarik' ? 'Produk lain' : m.ket || MUTASI[m.jenis]))}<small>${tanggal(m.tgl)}, ${MUTASI[m.jenis]}${m.sn ? ', ' + aman(m.sn) : ''}</small></td><td${warna(m.jumlah)}>${rupiah(m.jumlah)}</td></tr>`).join('');
+  const rangkum = Object.keys(MUTASI).filter((k) => d.jenis[k]).map((k) => `<tr><td>${MUTASI[k]}</td><td${warna(d.jenis[k])}>${rupiah(d.jenis[k])}</td></tr>`).join('');
+  return kerangka('/dashboard/dana', { status: `<p class="status">${P.label}</p>` }, `${pilihPeriode('/dashboard/dana', P, d.mulai)}
+${ok ? info('Tersimpan. Hasil retur sudah dihitung ulang.', 'beres') : ''}${d.lengkap ? '' : info('Data retur dan mutasi saldo sedang ditarik dari Shopee. Biasanya selesai dalam satu jam.')}${d.s.galatRetur ? info('Data retur gagal ditarik. Pesan: ' + aman(d.s.galatRetur)) : ''}${d.s.galatDana ? info('Mutasi saldo gagal ditarik. Pesan: ' + aman(d.s.galatDana)) : ''}${catatanModal(d.tanpaModal)}
+<div class="angka">${butir('Uang masuk', rupiah(T.masuk), 'Ke saldo penjual')}${butir('Uang keluar', rupiah(-T.keluar), 'Dipotong dari saldo')}${butir('Ditarik ke rekening', rupiah(T.tarik), 'Bukan biaya')}${butir('Saldo penjual', d.terakhir ? rupiah(d.terakhir.saldo) : 'Belum ada', d.terakhir ? 'Per ' + jam(d.terakhir.waktu) : '')}</div>
+<section class="panel"><h2>Retur dan batal</h2>${baris ? `<div class="gulir"><table class="retur"><tr><th>Pesanan</th><th class="sembunyi">Kembali ke pembeli</th><th>Uang untuk Anda</th><th class="sembunyi">Kondisi barang</th><th>Hasil</th></tr>${R.length ? `<tr class="jumlah"><td>Jumlah</td><td class="sembunyi"></td><td>${rupiah(R.reduce((a, n) => a + n.retur.dana, 0))}</td><td class="sembunyi"></td><td${warna(hasil)}>${rupiah(hasil)}</td></tr>` : ''}${baris}</table></div>
+<p class="k">Hasil adalah uang untuk Anda, dikurangi kemasan dan modal barang yang hilang atau rusak. Ubah kondisi barang kalau tidak sesuai kenyataan.</p>` : kosong('Tidak ada retur di periode ini.')}</section>
+<div class="dua"><section class="panel"><h2>Mutasi saldo</h2>${mutasi ? `<table class="polos">${mutasi}</table>${d.mutasi.length > 300 ? '<p class="k">Hanya 300 mutasi terbaru yang ditampilkan. Pilih rentang yang lebih pendek untuk melihat sisanya.</p>' : ''}` : kosong('Belum ada mutasi saldo di periode ini.')}</section>
+<section class="panel"><h2>Ringkasan mutasi</h2>${rangkum ? `<table class="polos">${rangkum}</table>` : kosong('Belum ada data.')}<p class="k">Halaman ini memakai tanggal uang bergerak, sedangkan Pembukuan memakai tanggal pesanan dibuat. Jadi jumlahnya bisa berbeda. Mutasi mencakup semua produk di toko.</p>${T.lepas ? `<p class="k">Ada ${rupiah(T.lepas)} yang tidak terkait nomor pesanan dan belum masuk laba. Kalau itu biaya usaha, tulis di <a href="/dashboard/pembukuan">Pembukuan</a>.</p>` : ''}</section></div>`,
+  `document.querySelectorAll('.nasib select').forEach(s=>s.onchange=()=>s.form.submit())`);
+}
+
 export function stok(d) {
   const total = d.produk.map((p) => p.variasi.reduce((a, v) => a + v.stok, 0));
   return kerangka('/dashboard/stok', { status: `<p class="status">${d.waktu ? 'Diperbarui ' + jam(d.waktu) : 'Belum ada data'}</p>` }, d.produk.length ? `<div class="angka atas-jarak">${butir('Total stok', `<strong>${angka(total.reduce((a, b) => a + b, 0))}</strong>`)}${d.produk.map((p, i) => butir(aman(p.nama), angka(total[i]), p.variasi.length + ' variasi')).join('')}</div>
@@ -141,6 +166,7 @@ export function stok(d) {
 
 const ARTI = [
   ['Penjualan', 'Harga barang yang dibayar pembeli, dihitung pada tanggal pesanan dibuat. Pesanan batal, retur, dan belum dibayar tidak ikut.'],
+  ['Retur dan batal', 'Uang yang tetap Anda terima atau dipotong Shopee, dikurangi kemasan dan modal barang yang tidak kembali. Dicatat pada tanggal pesanannya.'],
   ['Dipotong Shopee', 'Selisih harga jual dengan uang yang benar-benar masuk ke saldo Anda, termasuk biaya admin, layanan, voucher, dan komisi.'],
   ['Modal barang', 'Jumlah barang terjual dikali modal per pcs yang berlaku pada tanggal itu.'],
   ['Iklan', 'Saldo iklan yang terpakai pada hari itu, bukan saat Anda mengisi saldo. PPN-nya ditulis terpisah.'],
@@ -154,6 +180,7 @@ export function pembukuan(d, { ok, galat }) {
   const potongan = Object.entries(RINCI).filter(([k]) => Math.round(T.rinci[k])).map(([k, n]) => `<tr class="anak"><td>${n}</td><td>${rupiah(-T.rinci[k])}</td></tr>`).join('');
   const labaRugi = baris('Penjualan', T.omzet, T.pesanan + ' pesanan') + baris('Dipotong Shopee', -T.dipotong) + potongan + baris('Diterima dari Shopee', diterima(T), '', 'total') +
     baris('Modal barang', -T.modal) + baris('Kemasan', -T.kemasan) + baris('Laba penjualan', labaJual(T), '', 'total') +
+    (T.retur ? baris('Retur dan batal', hasilRetur(T), [T.returDana ? 'Uang ' + rupiah(T.returDana) : '', T.returModal ? 'barang hilang ' + rupiah(-T.returModal) : '', T.returKemas ? 'kemasan ' + rupiah(-T.returKemas) : ''].filter(Boolean).join(', ')) : '') +
     baris('Iklan terpakai', -T.iklan) + (T.ppn ? baris('PPN iklan', -T.ppn) : '') + (T.masuk ? baris('Pemasukan lain', T.masuk) : '') + (T.modalLuar ? baris('Modal barang di luar Shopee', -T.modalLuar) : '') + baris('Pengeluaran lain', -T.keluar) + baris('Laba bersih', laba, '', 'total akhir');
   const pilihan = (arah) => Object.entries(KATEGORI).filter(([, v]) => arah.includes(v[1])).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
   const catatan = d.catatan.map((c) => {
@@ -161,12 +188,12 @@ export function pembukuan(d, { ok, galat }) {
     return `<tr><td>${aman(c.ket || nama)}<small>${ket}</small></td><td>${rupiah(arah ? arah * c.jumlah : c.jumlah)}${arah ? '' : '<small>tidak mengurangi laba</small>'}</td><td><form method="post" class="hapus"><input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="${c.id}">${kembali}<button title="Hapus" aria-label="Hapus ${aman(c.ket || nama)}">${ikon('hapus')}</button></form></td></tr>`;
   }).join('');
   const nama = (t) => (L === 'harian' ? tanggal(t) : L === 'bulanan' ? tanggal(t + '-01').slice(2) : t), tuju = (t) => '/dashboard/pembukuan?' + (L === 'harian' ? `lihat=harian&amp;dari=${t}&amp;sampai=${t}` : L === 'bulanan' ? 'lihat=harian&amp;bulan=' + t : `lihat=bulanan&amp;bulan1=${t}-01&amp;bulan2=${t}-12`);
-  const kolom = (x) => { const lain = x.masuk - x.modalLuar - x.keluar; return `<td class="sembunyi">${x.pesanan}</td><td>${rupiah(x.omzet)}</td><td class="sembunyi">${rupiah(-x.dipotong)}</td><td class="sembunyi">${rupiah(-x.modal - x.kemasan)}</td><td class="sembunyi">${rupiah(-x.iklan - x.ppn)}</td><td class="sembunyi">${rupiah(lain)}</td><td${warna(labaBersih(x))}>${rupiah(labaBersih(x))}</td>`; };
+  const kolom = (x) => { const lain = hasilRetur(x) + x.masuk - x.modalLuar - x.keluar; return `<td class="sembunyi">${x.pesanan}</td><td>${rupiah(x.omzet)}</td><td class="sembunyi">${rupiah(-x.dipotong)}</td><td class="sembunyi">${rupiah(-x.modal - x.kemasan)}</td><td class="sembunyi">${rupiah(-x.iklan - x.ppn)}</td><td class="sembunyi">${rupiah(lain)}</td><td${warna(labaBersih(x))}>${rupiah(labaBersih(x))}</td>`; };
   const tabel = d.baris.map(([t, x]) => `<tr${x.pesanan || labaBersih(x) || x.bahan ? '' : ' class="sepi"'}><td class="tgl"><a href="${tuju(t)}">${nama(t)}</a></td>${kolom(x)}</tr>`).join('');
   const isi = d.baris.length, untung = d.baris.filter(([, x]) => labaBersih(x) > 0).length;
   return kerangka('/dashboard/pembukuan', { status: `<p class="status">${P.label[0].toUpperCase() + P.label.slice(1)}</p>`, aksi: `<a class="tombol" href="/dashboard/pembukuan/unduh?${aman(P.kueri)}">${ikon('unduh')}Unduh laporan</a>` }, `<nav class="lihat" aria-label="Cara melihat">${Object.entries(LIHAT).map(([k, v]) => `<a href="/dashboard/pembukuan?lihat=${k}"${k === L ? ' aria-current="page"' : ''}>${v[0]}</a>`).join('')}</nav>${pilihPeriode('/dashboard/pembukuan', P, d.mulai, { lihat: L })}
 ${ok ? info(ok === 'hapus' ? 'Catatan dihapus.' : 'Catatan tersimpan.', 'beres') : ''}${galat ? info('Belum tersimpan. ' + aman(galat), 'salah') : ''}
-${d.lengkap ? '' : info('Data lama sedang ditarik ulang dari Shopee. Angkanya akan pas setelah selesai, biasanya kurang dari satu jam.')}${catatanModal(d.tanpaModal)}${catatanIklan(d.tanpaIklan)}${catatanRetur(T.retur)}
+${d.lengkap ? '' : info('Data lama sedang ditarik ulang dari Shopee. Angkanya akan pas setelah selesai, biasanya kurang dari satu jam.')}${catatanModal(d.tanpaModal)}${catatanIklan(d.tanpaIklan)}${catatanRetur(T.tunggu)}
 <div class="angka">${butir('Laba bersih', `<strong${warna(laba)}>${rupiah(laba)}</strong>`, laba < 0 ? 'Rugi, biaya lebih besar dari penjualan' : 'Yang tersisa untuk Anda')}${butir('Penjualan', rupiah(T.omzet), T.pesanan + ' pesanan')}${butir('Laba per pesanan', T.pesanan ? rupiah(laba / T.pesanan) : '-', 'Sudah dikurangi semua biaya')}${satu ? '' : butir('Rata-rata per ' + satuan, isi ? rupiah(laba / isi) : '-', `Untung ${untung} dari ${isi} ${satuan}`)}</div>
 ${satu ? '' : `<section class="panel"><h2>Catatan per ${satuan}</h2><div class="gulir"><table class="buku"><tr><th>${satuan[0].toUpperCase() + satuan.slice(1)}</th><th class="sembunyi">Pesanan</th><th>Penjualan</th><th class="sembunyi">Dipotong Shopee</th><th class="sembunyi">Modal dan kemasan</th><th class="sembunyi">Iklan dan PPN</th><th class="sembunyi">Lain-lain</th><th>Laba bersih</th></tr><tr class="jumlah"><td>Jumlah</td>${kolom(T)}</tr>${tabel}</table></div><p class="k">Klik ${L === 'harian' ? 'tanggalnya' : L === 'bulanan' ? 'bulannya' : 'tahunnya'} untuk melihat rinciannya.</p></section>`}
 <div class="dua"><section class="panel"><h2>Hitungan laba ${P.label}</h2><table class="polos rugi-laba">${labaRugi}</table>

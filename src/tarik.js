@@ -8,14 +8,14 @@ export const tgl = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 export const hari = (mundur) => tgl(Date.now() - mundur * 86400000);
 const balik = (t) => t.split('-').reverse().join('-');
 
-export const VERSI = 2; // naikkan bila riwayat perlu ditarik ulang
+export const VERSI = 3; // naikkan bila riwayat perlu ditarik ulang
 const RUTIN = 45, RIWAYAT = 180; // hari. Riwayat ditarik sekali saja, untuk mengisi pembukuan bulan-bulan sebelumnya.
 
 function tugasBaru(riwayat) {
   const s = Math.floor(Date.now() / 1000), panjang = riwayat ? RIWAYAT : RUTIN, jendela = [], iklan = [];
   for (let h = 0; h < panjang; h += 15) jendela.push([s - (h + 15) * 86400, s - h * 86400]);
   for (let h = 0; h < (riwayat ? RIWAYAT : 30); h += 30) iklan.push([h + 29, h]);
-  return { mulai: Date.now(), tahap: 'daftar', panjang, jendela, iklan, offset: 0, item: [], model: [], stok: [], cursor: '', sn: [], gagal: 0 };
+  return { versi: VERSI, jendelaRetur: [...jendela], jendelaDana: [...jendela], mulai: Date.now(), tahap: 'daftar', panjang, jendela, iklan, offset: 0, item: [], model: [], stok: [], cursor: '', sn: [], gagal: 0 };
 }
 
 async function tarikIklan(api, db, dari, sampai) {
@@ -51,6 +51,16 @@ export function penghasilan(o) {
   };
 }
 
+// Satu baris mutasi saldo. "Penarikan selesai" dilewati karena uangnya sudah berkurang saat penarikan dibuat.
+export function mutasi(x) {
+  const tipe = String(x.transaction_type || ''), teks = [x.txn_title, x.reason, x.description].filter(Boolean).map(String), nilai = Number(x.amount);
+  if ((x.status && x.status !== 'COMPLETED' && !/WITHDRAW/.test(tipe)) || /WITHDRAWAL_COMPLETED/.test(tipe) || !Number.isFinite(nilai) || !x.create_time) return null;
+  const jenis = /WITHDRAW/.test(tipe) ? 'tarik' : /AFFILIATE/.test(tipe) ? 'afiliasi' : /PAID_ADS/.test(tipe) || /iklan|\bads\b/i.test(teks[0] || '') ? 'iklan'
+    : x.refund_sn || /_RR_|REFUND|RETURN/.test(tipe) ? 'retur' : /ESCROW/.test(tipe) ? 'pesanan' : 'sesuai';
+  const jumlah = x.money_flow === 'MONEY_OUT' ? -Math.abs(nilai) : x.money_flow === 'MONEY_IN' ? Math.abs(nilai) : /MINUS|DEDUCT|CHARGE|CREATED/.test(tipe) ? -Math.abs(nilai) : nilai, sn = String(x.order_sn || '');
+  return { id: String(x.transaction_id || [x.create_time, tipe, sn, x.refund_sn || '', nilai, x.current_balance].join('|')), waktu: x.create_time * 1000, jenis, ket: (teks[0] || '').slice(0, 200), jumlah, sn, saldo: Number.isFinite(Number(x.current_balance)) ? Number(x.current_balance) : null };
+}
+
 const TAHAP = {
   async daftar(t, api, db) {
     if (!t.jendela.length) {
@@ -76,7 +86,7 @@ const TAHAP = {
   },
 
   async rincian(t, api, db) {
-    if (!t.sn.length) { t.tahap = 'penghasilan'; return 0; }
+    if (!t.sn.length) { t.tahap = 'retur'; return 0; }
     const r = await api('/api/v2/order/get_order_detail', { order_sn_list: t.sn.slice(0, 50).join(','), response_optional_fields: 'item_list' });
     const milik = (o) => o.item_list.some((i) => kenali(i.model_sku || i.item_sku));
     const baris = r.order_list.filter(milik).map((o) => {
@@ -94,12 +104,54 @@ const TAHAP = {
     return 1;
   },
 
+  // Permintaan retur yang berubah pada tiap jendela waktu. Gagal di sini tidak menggagalkan penarikan lain.
+  async retur(t, api, db) {
+    if (!t.jendelaRetur.length) { await taruh(db, { galatRetur: '' }); t.tahap = 'dana'; return 1; }
+    const [dari, sampai] = t.jendelaRetur[0], hal = t.hal || 0;
+    let r;
+    try {
+      r = await api('/api/v2/returns/get_return_list', { page_no: hal, page_size: 100, update_time_from: dari, update_time_to: sampai });
+    } catch (e) {
+      if (dari * 1000 > Date.now() - (RUTIN + 1) * 86400000) { await taruh(db, { galatRetur: e.message }); t.jendelaRetur = []; t.hal = 0; t.tahap = 'dana'; return 2; }
+      r = {};
+    }
+    const daftar = r.return || r.return_list || [];
+    if (daftar.length) await db.batch(daftar.map((x) => {
+      const nilai = x.reassessed_request_reason && x.reassessed_request_reason !== 'NONE' ? x.reassessed_request_reason : x.reason;
+      return db.prepare(`INSERT INTO retur (rsn, sn, tgl, status, alasan, dana, solusi, batas, diubah) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (rsn) DO UPDATE SET status = excluded.status, alasan = excluded.alasan, dana = excluded.dana, solusi = excluded.solusi, batas = excluded.batas, diubah = excluded.diubah`)
+        .bind(String(x.return_sn), String(x.order_sn), tgl(x.create_time * 1000), String(x.status || ''), String(nilai || ''), Number(x.refund_amount) || 0, Number(x.return_solution) || 0, (Number(x.due_date) || 0) * 1000, (Number(x.update_time) || x.create_time) * 1000);
+    }));
+    if (r.more && daftar.length) t.hal = hal + 1; else { t.hal = 0; t.jendelaRetur.shift(); }
+    return daftar.length ? 2 : 1;
+  },
+
+  // Mutasi saldo penjual: uang yang benar-benar masuk dan keluar.
+  // Nomor halaman pertama di dokumen Shopee tidak konsisten (0 atau 1), jadi keduanya dibaca; data ganda tertimpa sendiri.
+  async dana(t, api, db) {
+    if (!t.jendelaDana.length) { await taruh(db, { galatDana: '' }); t.tahap = 'penghasilan'; return 1; }
+    const [dari, sampai] = t.jendelaDana[0], hal = t.hal || 0;
+    let r;
+    try {
+      r = await api('/api/v2/payment/get_wallet_transaction_list', { page_no: hal, page_size: 100, create_time_from: dari, create_time_to: sampai });
+    } catch (e) {
+      if (!hal) { t.hal = 1; return 1; }
+      if (dari * 1000 > Date.now() - (RUTIN + 1) * 86400000) { await taruh(db, { galatDana: e.message }); t.jendelaDana = []; t.hal = 0; t.tahap = 'penghasilan'; return 2; }
+      r = {};
+    }
+    const daftar = (r.transaction_list || []).map(mutasi).filter(Boolean);
+    if (daftar.length) await db.batch(daftar.map((m) => db.prepare('INSERT OR REPLACE INTO mutasi (id, tgl, waktu, jenis, ket, jumlah, sn, saldo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(m.id, tgl(m.waktu), m.waktu, m.jenis, m.ket, m.jumlah, m.sn, m.saldo)));
+    if (!hal || (r.more && r.transaction_list?.length)) t.hal = hal + 1; else { t.hal = 0; t.jendelaDana.shift(); }
+    return daftar.length ? 2 : 1;
+  },
+
   // Penghasilan ditarik kalau belum ada, statusnya berubah, pesanan masih berjalan (tiap 20 jam),
   // atau sudah selesai lebih dari seminggu (Shopee kadang menyesuaikan setelahnya).
   async penghasilan(t, api, db, sisa) {
     const jam = (n) => Date.now() - n * 3600000;
-    const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE cek < ? AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%UNPAID%' AND status NOT LIKE '%RETURN%'
-      AND (cekStatus IS NOT status OR (tgl >= ? AND (bersih IS NULL OR rinci IS NULL OR (status <> 'COMPLETED' AND cek < ?) OR cek < ?))) LIMIT ?`)
+    const r = await db.prepare(`SELECT sn, status FROM pesanan WHERE cek < ? AND status NOT LIKE '%UNPAID%' AND (status NOT LIKE '%CANCEL%' OR sn IN (SELECT sn FROM retur))
+      AND (cekStatus IS NOT status OR sn IN (SELECT sn FROM retur WHERE diubah > pesanan.cek) OR (tgl >= ? AND (bersih IS NULL OR rinci IS NULL OR (status <> 'COMPLETED' AND cek < ?) OR cek < ?))) LIMIT ?`)
       .bind(t.mulai, hari(t.panjang || RUTIN), jam(20), jam(168), Math.min(5, sisa)).all();
     if (!r.results.length) { t.offset ||= 0; t.item ||= []; t.model ||= []; t.stok ||= []; t.tahap = 'item'; return 0; }
     const hasil = await Promise.all(r.results.map(async ({ sn }) => {
@@ -155,7 +207,7 @@ const TAHAP = {
   }
 };
 
-const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', item: 'Membaca produk', info: 'Membaca produk', model: 'Membaca stok', iklan: 'Membaca iklan', selesai: 'Selesai' };
+const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', retur: 'Membaca retur', dana: 'Membaca mutasi saldo', item: 'Membaca produk', info: 'Membaca produk', model: 'Membaca stok', iklan: 'Membaca iklan', selesai: 'Selesai' };
 
 // Satu putaran penarikan. Bila belum selesai, posisi terakhir disimpan dan dilanjutkan pada putaran berikutnya.
 export async function putaran(env, { otomatis = false } = {}) {
@@ -166,7 +218,7 @@ export async function putaran(env, { otomatis = false } = {}) {
     const s = await ambil(db, 'tugas', 'terakhir', 'toko', 'riwayat');
     if (!s.toko && otomatis) return { selesai: true, pesan: 'Toko belum terhubung' };
     t = s.tugas;
-    if (!t || !TAHAP[t.tahap] || Date.now() - t.mulai > 7200000) {
+    if (!t || !TAHAP[t.tahap] || t.versi !== VERSI || Date.now() - t.mulai > 7200000) {
       if (otomatis && s.riwayat === VERSI && s.terakhir && Date.now() - s.terakhir < 3300000) {
         // Di antara penarikan penuh, cukup iklan hari ini dan saldonya.
         t = undefined;
