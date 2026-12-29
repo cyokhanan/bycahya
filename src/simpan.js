@@ -16,10 +16,12 @@ export async function siapkan(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS mutasiSn ON mutasi (sn)')
   ]);
   // Kolom yang ditambahkan belakangan.
-  for (const [tabel, kolom] of [['pesanan', 'rinci TEXT'], ['catatan', 'barang TEXT'], ['catatan', 'pcs INTEGER']]) {
+  for (const [tabel, kolom] of [['pesanan', 'kode TEXT'], ['pesanan', 'rinci TEXT'], ['catatan', 'barang TEXT'], ['catatan', 'pcs INTEGER']]) {
     const ada = (await db.prepare(`PRAGMA table_info(${tabel})`).all()).results.some((k) => k.name === kolom.split(' ')[0]);
     if (!ada) await db.prepare(`ALTER TABLE ${tabel} ADD COLUMN ${kolom}`).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
   }
+  // Pesanan lama hanya berisi dua produk ini. Kode produk lain terisi saat pesanannya ditarik.
+  await db.prepare(`UPDATE pesanan SET kode = '|' || CASE WHEN barang LIKE '%"sku":"PH-01%' THEN 'PH-01|' ELSE '' END || CASE WHEN barang LIKE '%"sku":"KC-%' THEN 'KC-|' ELSE '' END WHERE kode IS NULL`).run();
   siap = true;
 }
 
