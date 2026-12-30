@@ -1,6 +1,5 @@
 // Periode laporan dari alamat halaman: pilihan cepat (?p=), rentang tanggal (?dari=&sampai=), atau rentang bulan (?bulan1=&bulan2=).
 import { hari } from './tarik.js';
-import { IKLAN_UNTUK, syarat, terpilih } from './produk.js';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 export const tanggal = (t) => Number(t.slice(8)) + ' ' + BULAN[t.slice(5, 7) - 1].slice(0, 3) + ' ' + t.slice(0, 4);
@@ -60,8 +59,7 @@ export function jumlahkan(T, data) {
   return isi;
 }
 
-export async function dataPertama(db, pilih) {
-  const [mana, isi] = syarat(pilih), iklan = terpilih(pilih, { kode: IKLAN_UNTUK }) ? '' : ' AND 0';
-  const r = await db.prepare('SELECT MIN(tgl) AS t FROM (SELECT MIN(tgl) AS tgl FROM pesanan WHERE ' + mana + ' UNION ALL SELECT MIN(tgl) FROM iklan WHERE biaya > 0' + iklan + ' UNION ALL SELECT MIN(tgl) FROM catatan)').bind(...isi).first();
+export async function dataPertama(db) {
+  const r = await db.prepare('SELECT MIN(tgl) AS t FROM (SELECT MIN(tgl) AS tgl FROM pesanan UNION ALL SELECT MIN(tgl) FROM iklan WHERE biaya > 0 UNION ALL SELECT MIN(tgl) FROM catatan)').first();
   return r?.t || hari(0);
 }

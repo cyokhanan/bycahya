@@ -71,13 +71,6 @@ function belah(jendela, e) {
   return true;
 }
 
-// Nama semua produk yang pernah terlihat, untuk pilihan produk dan halaman Modal.
-async function simpanKatalog(db, t) {
-  const { katalog } = await ambil(db, 'katalog');
-  await taruh(db, { katalog: { ...katalog, ...t.katalog } });
-}
-const catatProduk = (t, x) => { const p = kenali(x); if (p.kode !== 'lain') (t.katalog ||= {})[p.kode] = p.nama; return p.kode; };
-
 const TAHAP = {
   async daftar(t, api, db) {
     if (!t.jendela.length) {
@@ -103,17 +96,18 @@ const TAHAP = {
   },
 
   async rincian(t, api, db) {
-    if (!t.sn.length) { await simpanKatalog(db, t); t.tahap = 'retur'; return 1; }
+    if (!t.sn.length) { t.tahap = 'retur'; return 0; }
     const r = await api('/api/v2/order/get_order_detail', { order_sn_list: t.sn.slice(0, 50).join(','), response_optional_fields: 'item_list' });
-    const baris = r.order_list.map((o) => {
+    const milik = (o) => o.item_list.some((i) => kenali(i.model_sku || i.item_sku));
+    const baris = r.order_list.filter(milik).map((o) => {
       const total = o.item_list.reduce((a, i) => a + i.model_discounted_price * i.model_quantity_purchased, 0);
       // Penghasilan dan kemasan dibagi ke tiap barang menurut porsi harganya.
       const barang = o.item_list.map((i) => ({
-        sku: String(i.model_sku || i.item_sku || '').trim(), nama: i.item_name, id: i.item_id, variasi: i.model_name || '', qty: i.model_quantity_purchased, harga: i.model_discounted_price,
+        sku: String(i.model_sku || i.item_sku || '').trim(), nama: i.item_name, variasi: i.model_name || '', qty: i.model_quantity_purchased, harga: i.model_discounted_price,
         porsi: total ? i.model_discounted_price * i.model_quantity_purchased / total : 1 / o.item_list.length
       }));
-      return db.prepare('INSERT INTO pesanan (sn, tgl, status, barang, kode) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sn) DO UPDATE SET kode = excluded.kode, status = excluded.status, barang = excluded.barang')
-        .bind(o.order_sn, tgl(o.create_time * 1000), o.order_status, JSON.stringify(barang), '|' + [...new Set(barang.map((i) => catatProduk(t, i)))].join('|') + '|');
+      return db.prepare('INSERT INTO pesanan (sn, tgl, status, barang) VALUES (?, ?, ?, ?) ON CONFLICT (sn) DO UPDATE SET status = excluded.status, barang = excluded.barang')
+        .bind(o.order_sn, tgl(o.create_time * 1000), o.order_status, JSON.stringify(barang));
     });
     if (baris.length) await db.batch(baris);
     t.sn = t.sn.slice(50);
@@ -193,20 +187,18 @@ const TAHAP = {
     if (!t.item.length) { t.tahap = 'model'; return 0; }
     const r = await api('/api/v2/product/get_item_base_info', { item_id_list: t.item.slice(0, 50).join(',') });
     for (const i of r.item_list) {
-      if (!i.has_model) catatProduk(t, { sku: i.item_sku, id: i.item_id, nama: i.item_name });
       if (i.has_model) t.model.push([i.item_id, i.item_name]);
-      else t.stok.push({ id: i.item_id, sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
+      else if (kenali(i.item_sku)) t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
     }
     t.item = t.item.slice(50);
     return 1;
   },
 
   async model(t, api, db) {
-    if (!t.model.length) { await simpanKatalog(db, t); await taruh(db, { stok: { waktu: Date.now(), isi: t.stok } }); t.tahap = 'iklan'; return 0; }
+    if (!t.model.length) { await taruh(db, { stok: { waktu: Date.now(), isi: t.stok } }); t.tahap = 'iklan'; return 0; }
     const [id, nama] = t.model[0];
     const r = await api('/api/v2/product/get_model_list', { item_id: id });
-    t.stok.push(...r.model.map((m) => ({ id, sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
-    for (const m of r.model) catatProduk(t, { sku: m.model_sku, id, nama });
+    t.stok.push(...r.model.filter((m) => kenali(m.model_sku)).map((m) => ({ sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
     t.model.shift();
     return 1;
   },

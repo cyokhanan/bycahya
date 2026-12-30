@@ -10,7 +10,7 @@
 import { ambil } from './simpan.js';
 import { hari, VERSI } from './tarik.js';
 import { dataPertama } from './periode.js';
-import { PPN_IKLAN, IKLAN_UNTUK, kenali, syarat, terpilih, modalPada, modalProduk, riwayatModal } from './produk.js';
+import { PRODUK, PPN_IKLAN, kenali, modalPada, modalProduk, riwayatModal } from './produk.js';
 
 // arah 1 menambah laba, -1 mengurangi, 0 hanya dicatat (sudah terhitung lewat modal per pcs dan kemasan).
 export const KATEGORI = {
@@ -50,13 +50,13 @@ function nilaiRetur(b, k, R, saldo, bersih, omzet, porsi, modal, kemasan) {
 }
 
 // Satu pesanan menjadi angka per barang. "rasio" dipakai sebagai perkiraan selama Shopee belum mengirim penghasilannya.
-export function pecah(b, riwayat, rasio, R, saldo, pilih = { semua: true }) {
+export function pecah(b, riwayat, rasio, R, saldo) {
   const semua = JSON.parse(b.barang), porsi = semua.map((i) => i.porsi), berlaku = modalPada(riwayat, b.tgl), asal = kelompok(b.status), k = R && !/CANCEL|CLOSED/.test(R.status) ? 'retur' : asal;
   const nilai = semua.reduce((a, i) => a + i.harga * i.qty, 0), perkiraan = b.bersih === null;
   const bersih = bagi(perkiraan ? nilai * rasio : b.bersih, porsi), bungkus = bagi(berlaku.kemasan, porsi);
   const barang = semua.flatMap((i, n) => {
-    const jenis = kenali(i);
-    if (!terpilih(pilih, jenis)) return [];
+    const jenis = kenali(i.sku);
+    if (!jenis) return [];
     const satuan = modalProduk(berlaku, jenis), omzet = i.harga * i.qty, modal = (satuan || 0) * i.qty;
     return [{ sku: i.sku, variasi: i.variasi, qty: i.qty, porsi: i.porsi, jenis, omzet, dipotong: omzet - bersih[n], modal, kemasan: bungkus[n], laba: bersih[n] - modal - bungkus[n], tanpaModal: satuan === undefined }];
   });
@@ -66,15 +66,14 @@ export function pecah(b, riwayat, rasio, R, saldo, pilih = { semua: true }) {
   return { retur, sn: b.sn, tgl: b.tgl, status: b.status, kelompok: k, dihitung: k === 'berjalan' || k === 'selesai', perkiraan, barang, omzet: n('omzet'), dipotong: n('dipotong'), modal: n('modal'), kemasan: n('kemasan'), laba: n('laba'), rinci: b.rinci ? JSON.parse(b.rinci) : null };
 }
 
-export async function muat(db, dari, sampai, pilih) {
-  const [mana, kode] = syarat(pilih), pakaiIklan = terpilih(pilih, { kode: IKLAN_UNTUK });
+export async function muat(db, dari, sampai) {
   const [s, p, a, c, acuan, mulai, awal, rt, ms] = await Promise.all([
     ambil(db, 'modalRiwayat', 'modal', 'kemasan', 'ppnIklan', 'riwayat', 'terakhir', 'galat', 'galatIklan', 'toko', 'saldoIklan', 'galatSaldo', 'galatRetur', 'galatDana'),
-    db.prepare('SELECT sn, tgl, status, barang, bersih, rinci FROM pesanan WHERE tgl >= ? AND tgl <= ? AND ' + mana + ' ORDER BY tgl DESC, sn DESC').bind(dari, sampai, ...kode).all(),
+    db.prepare('SELECT sn, tgl, status, barang, bersih, rinci FROM pesanan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC, sn DESC').bind(dari, sampai).all(),
     db.prepare('SELECT tgl, biaya, dilihat, klik, pesanan, omzet FROM iklan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC').bind(dari, sampai).all(),
     db.prepare('SELECT id, tgl, kategori, ket, jumlah, barang, pcs FROM catatan WHERE tgl >= ? AND tgl <= ? ORDER BY tgl DESC, id DESC').bind(dari, sampai).all(),
-    db.prepare("SELECT barang, bersih FROM pesanan WHERE bersih IS NOT NULL AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%RETURN%' AND sn NOT IN (SELECT sn FROM retur) AND " + mana + ' ORDER BY tgl DESC, sn DESC LIMIT 100').bind(...kode).all(),
-    dataPertama(db, pilih),
+    db.prepare("SELECT barang, bersih FROM pesanan WHERE bersih IS NOT NULL AND status NOT LIKE '%CANCEL%' AND status NOT LIKE '%RETURN%' AND sn NOT IN (SELECT sn FROM retur) ORDER BY tgl DESC, sn DESC LIMIT 100").all(),
+    dataPertama(db),
     db.prepare('SELECT MIN(tgl) AS t FROM iklan').first(),
     // Permintaan retur yang dibatalkan pembeli diurutkan paling awal, supaya yang berlaku menimpanya.
     db.prepare("SELECT * FROM retur WHERE sn IN (SELECT sn FROM pesanan WHERE tgl >= ? AND tgl <= ?) ORDER BY status = 'CANCELLED' DESC, diubah").bind(dari, sampai).all(),
@@ -82,10 +81,10 @@ export async function muat(db, dari, sampai, pilih) {
   ]);
   const riwayat = riwayatModal(s), ppn = s.ppnIklan ?? PPN_IKLAN, harian = {}, pada = (t) => harian[t] ||= kosong();
   // Rata-rata bagian yang diterima dari 30 pesanan terakhir; 72% bila belum ada data sama sekali.
-  const contoh = acuan.results.map((b) => ({ bersih: b.bersih, isi: JSON.parse(b.barang) })).filter((b) => b.isi.every((i) => terpilih(pilih, kenali(i)))).slice(0, 30);
+  const contoh = acuan.results.map((b) => ({ bersih: b.bersih, isi: JSON.parse(b.barang) })).filter((b) => b.isi.every((i) => kenali(i.sku))).slice(0, 30);
   const jual = contoh.reduce((n, b) => n + b.isi.reduce((m, i) => m + i.harga * i.qty, 0), 0), rasio = jual ? contoh.reduce((n, b) => n + b.bersih, 0) / jual : .72;
   const perSn = Object.fromEntries(rt.results.map((x) => [x.sn, x])), saldo = Object.fromEntries(ms.results.map((x) => [x.sn, x.n]));
-  const tanpaModal = new Set(), pesanan = p.results.map((b) => pecah(b, riwayat, rasio, perSn[b.sn], saldo[b.sn], pilih)).filter((n) => n.barang.length);
+  const tanpaModal = new Set(), pesanan = p.results.map((b) => pecah(b, riwayat, rasio, perSn[b.sn], saldo[b.sn])).filter((n) => n.barang.length);
   for (const n of pesanan) {
     const r = pada(n.tgl);
     if (n.retur) {
@@ -105,26 +104,25 @@ export async function muat(db, dari, sampai, pilih) {
     r.isiIklan += Math.round((n.rinci?.isiIklan || 0) * porsi);
   }
   const iklan = a.results.map((b) => ({ ...b, biaya: Math.round(b.biaya), ppn: Math.round(b.biaya * ppn / 100) }));
-  // Biaya iklan berlaku untuk seluruh toko, jadi hanya dibebankan bila produk yang diiklankan ikut dipilih.
-  if (pakaiIklan) for (const b of iklan) if (b.biaya) { const r = pada(b.tgl); r.iklan += b.biaya; r.ppn += b.ppn; }
+  for (const b of iklan) if (b.biaya) { const r = pada(b.tgl); r.iklan += b.biaya; r.ppn += b.ppn; }
   const catatan = c.results.map((b) => {
-    const jenis = b.kategori === 'luar' && b.barang ? pilih.daftar.find((x) => x.kode === b.barang) || { kode: b.barang, nama: 'Produk lain' } : null, satuan = jenis ? modalProduk(modalPada(riwayat, b.tgl), jenis) : 0;
-    if (jenis && terpilih(pilih, jenis) && satuan === undefined) tanpaModal.add(jenis.nama);
+    const jenis = b.kategori === 'luar' && PRODUK.find((x) => x.kode === b.barang), satuan = jenis ? modalProduk(modalPada(riwayat, b.tgl), jenis) : 0;
+    if (jenis && satuan === undefined) tanpaModal.add(jenis.nama);
     return { ...b, jenis: jenis || null, modal: (satuan || 0) * (b.pcs || 0) };
-  }).filter((b) => !b.jenis || terpilih(pilih, b.jenis));
+  });
   for (const b of catatan) {
     const arah = KATEGORI[b.kategori]?.[1] ?? -1, r = pada(b.tgl);
     r[arah > 0 ? 'masuk' : arah < 0 ? 'keluar' : 'bahan'] += b.jumlah;
     r.modalLuar += b.modal;
   }
   // Shopee hanya menyimpan data iklan beberapa bulan. Penjualan sebelum itu labanya belum dikurangi iklan.
-  const tanpaIklan = pakaiIklan && awal?.t && pesanan.some((n) => n.dihitung && n.tgl < awal.t) ? awal.t : '';
-  return { pilih, pakaiIklan, tanpaIklan, harian, pesanan, iklan, catatan, riwayat, ppn, tanpaModal, mulai, s, lengkap: s.riwayat === VERSI };
+  const tanpaIklan = awal?.t && pesanan.some((n) => n.dihitung && n.tgl < awal.t) ? awal.t : '';
+  return { tanpaIklan, harian, pesanan, iklan, catatan, riwayat, ppn, tanpaModal, mulai, s, lengkap: s.riwayat === VERSI };
 }
 
 // Baris tabel Pembukuan: per hari, per bulan, atau per tahun. Hari tanpa transaksi tetap ditulis supaya tidak ada yang terlewat.
-export async function buku(db, periode, pilih) {
-  const { dari, sampai, lihat } = periode, d = await muat(db, dari, sampai, pilih), panjang = { harian: 10, bulanan: 7, tahunan: 4 }[lihat], baris = {};
+export async function buku(db, periode) {
+  const { dari, sampai, lihat } = periode, d = await muat(db, dari, sampai), panjang = { harian: 10, bulanan: 7, tahunan: 4 }[lihat], baris = {};
   const awal = d.mulai > dari ? d.mulai : dari;
   for (let t = Date.parse(awal); t <= Date.parse(sampai); t += 86400000) baris[new Date(t).toISOString().slice(0, panjang)] ||= kosong();
   for (const t in d.harian) gabung(baris[t.slice(0, panjang)] ||= kosong(), d.harian[t]);
@@ -132,7 +130,7 @@ export async function buku(db, periode, pilih) {
 }
 
 // Memeriksa isian catatan. Mengembalikan pesan kesalahan, atau menyimpan lalu mengembalikan tanggalnya.
-export async function catat(db, f, daftar) {
+export async function catat(db, f) {
   const isi = (k) => String(f.get(k) || '').trim(), uang = (k) => Number(isi(k).replace(/[Rp.\s]/gi, '') || NaN);
   const tgl = isi('tgl'), kategori = isi('kategori'), ket = isi('ket').slice(0, 200), jumlah = uang('jumlah'), waktu = new Date(tgl + 'T00:00:00Z');
   if (!/^20\d\d-\d\d-\d\d$/.test(tgl) || Number.isNaN(+waktu) || waktu.toISOString().slice(0, 10) !== tgl || tgl > hari(0)) return { galat: 'Tanggal tidak benar atau melewati hari ini.' };
@@ -140,7 +138,7 @@ export async function catat(db, f, daftar) {
   if (!Number.isInteger(jumlah) || jumlah <= 0 || jumlah > 1e10) return { galat: 'Isi jumlah dengan angka rupiah, misalnya 150000.' };
   let barang = null, pcs = null;
   if (kategori === 'luar' && isi('barang')) {
-    barang = daftar.find((p) => p.kode === isi('barang'))?.kode;
+    barang = PRODUK.find((p) => p.kode === isi('barang'))?.kode;
     pcs = uang('pcs');
     if (!barang || !Number.isInteger(pcs) || pcs <= 0 || pcs > 100000) return { galat: 'Isi jumlah barang (pcs) yang terjual di luar Shopee.' };
   }
@@ -159,7 +157,7 @@ export function berkas(d) {
   };
   for (const n of d.pesanan) if (n.dihitung) tulis(n.tgl, 'Penjualan Shopee', n.barang.map((i) => i.jenis.nama + (i.variasi ? ' ' + i.variasi : '') + ' x' + i.qty).join(', '), n.sn, (n.kelompok === 'selesai' ? 'Selesai' : 'Berjalan') + (n.perkiraan ? ', potongan perkiraan' : ''), n);
   for (const n of d.pesanan) if (n.retur && !n.retur.tunggu) tulis(n.tgl, n.retur.batal ? 'Pesanan batal' : 'Retur', n.barang.map((i) => i.jenis.nama + (i.variasi ? ' ' + i.variasi : '') + ' x' + i.qty).join(', '), n.sn, n.retur.batal ? 'Batal' : 'Retur', { modal: n.retur.modal, kemasan: n.retur.kemas, ...(n.retur.dana < 0 ? { keluar: -n.retur.dana } : { masuk: n.retur.dana }) });
-  if (d.pakaiIklan) for (const b of d.iklan) if (b.biaya) tulis(b.tgl, 'Iklan Shopee', '', '', '', { iklan: b.biaya, ppn: b.ppn });
+  for (const b of d.iklan) if (b.biaya) tulis(b.tgl, 'Iklan Shopee', '', '', '', { iklan: b.biaya, ppn: b.ppn });
   for (const c of d.catatan) {
     const [nama, arah] = KATEGORI[c.kategori] || ['Pengeluaran lain', -1], ket = [c.ket, c.jenis ? c.jenis.nama + ' x' + c.pcs : '', arah ? '' : 'Rp' + c.jumlah + ' tidak mengurangi laba'].filter(Boolean).join(', ');
     tulis(c.tgl, nama, ket, '', '', arah > 0 ? { masuk: c.jumlah, modal: c.modal } : arah < 0 ? { keluar: c.jumlah } : {});
