@@ -64,3 +64,26 @@ export async function putuskan(db, uid, isi) {
   return db.prepare(`INSERT INTO putusan (uid, isi, tgl, kali) SELECT ?1, ?2, ?3, COUNT(*) FROM gagal WHERE uid = ?1 HAVING COUNT(*) > 0
     ON CONFLICT (uid) DO UPDATE SET isi = excluded.isi, tgl = excluded.tgl, kali = excluded.kali`).bind(uid, isi, hari(0)).run();
 }
+
+// Ulasan produk. Variasinya diambil dari pesanan yang diulas, bila pesanannya masih tersimpan.
+export const BINTANG = { rendah: ['Bintang 1-3', (n) => n <= 3], tinggi: ['Bintang 4-5', (n) => n > 3], semua: ['Semua', () => true] };
+export async function dataUlasan(db, lihat) {
+  const [r, s] = await Promise.all([
+    db.prepare('SELECT u.id, u.sku, u.tgl, u.bintang, u.isi, u.balasan, u.media, u.sn, p.barang FROM ulasan u LEFT JOIN pesanan p ON p.sn = u.sn WHERE u.bintang > 0 ORDER BY u.tgl DESC, u.id DESC').all(),
+    ambil(db, 'terakhir', 'galatUlasan')
+  ]);
+  const pilih = Object.hasOwn(BINTANG, lihat) ? lihat : 'rendah', jumlah = [0, 0, 0, 0, 0], variasi = {};
+  const semua = r.results.map((u) => {
+    const cocok = (u.barang ? JSON.parse(u.barang) : []).filter((i) => kenali(i.sku)?.kode === u.sku).map((i) => i.variasi).filter(Boolean);
+    return { ...u, produk: PRODUK.find((p) => p.kode === u.sku)?.nama || 'Produk', variasi: cocok.join(', ') };
+  });
+  for (const u of semua) {
+    jumlah[u.bintang - 1]++;
+    if (u.bintang <= 3) { const k = u.produk + (u.variasi ? ', ' + u.variasi : ''); variasi[k] = (variasi[k] || 0) + 1; }
+  }
+  return {
+    lihat: pilih, jumlah, terakhir: s.terakhir, galat: s.galatUlasan, belum: semua.filter((u) => u.bintang <= 3 && !u.balasan).length,
+    hitung: Object.fromEntries(Object.entries(BINTANG).map(([k, [, f]]) => [k, semua.filter((u) => f(u.bintang)).length])),
+    variasi: Object.entries(variasi).sort((a, b) => b[1] - a[1]), daftar: semua.filter((u) => BINTANG[pilih][1](u.bintang))
+  };
+}

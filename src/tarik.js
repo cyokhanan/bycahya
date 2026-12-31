@@ -199,19 +199,38 @@ const TAHAP = {
     const r = await api('/api/v2/product/get_item_base_info', { item_id_list: t.item.slice(0, 50).join(',') });
     for (const i of r.item_list) {
       if (i.has_model) t.model.push([i.item_id, i.item_name]);
-      else if (kenali(i.item_sku)) t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
+      else if (kenali(i.item_sku)) (t.ulas ||= []).push([i.item_id, kenali(i.item_sku).kode]) && t.stok.push({ sku: String(i.item_sku || '').trim(), nama: i.item_name, variasi: '', stok: i.stock_info_v2.summary_info.total_available_stock });
     }
     t.item = t.item.slice(50);
     return 1;
   },
 
   async model(t, api, db) {
-    if (!t.model.length) { await taruh(db, { stok: { waktu: Date.now(), isi: t.stok } }); t.tahap = 'iklan'; return 0; }
+    if (!t.model.length) { await taruh(db, { stok: { waktu: Date.now(), isi: t.stok } }); t.tahap = 'ulasan'; return 1; }
     const [id, nama] = t.model[0];
     const r = await api('/api/v2/product/get_model_list', { item_id: id });
     t.stok.push(...r.model.filter((m) => kenali(m.model_sku)).map((m) => ({ sku: String(m.model_sku || '').trim(), nama, variasi: m.model_name || '', stok: m.stock_info_v2.summary_info.total_available_stock })));
+    const punya = r.model.map((m) => kenali(m.model_sku)).find(Boolean);
+    if (punya) (t.ulas ||= []).push([id, punya.kode]);
     t.model.shift();
     return 1;
+  },
+
+  // Ulasan semua produk milik dasbor. Gagal di sini tidak menggagalkan penarikan lain.
+  async ulasan(t, api, db) {
+    if (!t.ulas?.length) { await taruh(db, { galatUlasan: t.galatUlasan || '' }); t.tahap = 'iklan'; return 1; }
+    const [id, kode] = t.ulas[0];
+    let r;
+    try {
+      r = await api('/api/v2/product/get_comment', { item_id: id, cursor: t.lanjut || '', page_size: 100 });
+    } catch (e) { t.galatUlasan = e.message; t.ulas = []; return 1; }
+    const daftar = (r.item_comment_list || []).filter((x) => x.comment_id && !x.hidden);
+    if (daftar.length) await db.batch(daftar.map((x) => db.prepare('INSERT OR REPLACE INTO ulasan (id, sku, tgl, bintang, isi, balasan, media, sn) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(String(x.comment_id), kode, tgl(x.create_time * 1000), Number(x.rating_star) || 0, String(x.comment || '').slice(0, 2000), String(x.comment_reply?.reply || '').slice(0, 2000), (x.media?.image_url_list?.length || 0) + (x.media?.video_url_list?.length || 0), String(x.order_sn || ''))));
+    // Shopee hanya memberi paling banyak 1.000 ulasan per produk.
+    t.halaman = (t.halaman || 0) + 1;
+    if (r.more && r.next_cursor && t.halaman < 10) t.lanjut = r.next_cursor; else { t.ulas.shift(); t.lanjut = ''; t.halaman = 0; }
+    return daftar.length ? 2 : 1;
   },
 
   // Gagal menarik iklan tidak boleh menggagalkan pesanan dan stok. Data iklan lama dibiarkan.
@@ -230,7 +249,7 @@ const TAHAP = {
   }
 };
 
-const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', retur: 'Membaca retur', dana: 'Membaca mutasi saldo', item: 'Membaca produk', info: 'Membaca produk', model: 'Membaca stok', iklan: 'Membaca iklan', selesai: 'Selesai' };
+const PESAN = { daftar: 'Membaca daftar pesanan', rincian: 'Membaca rincian pesanan', penghasilan: 'Membaca penghasilan', retur: 'Membaca retur', dana: 'Membaca mutasi saldo', item: 'Membaca produk', info: 'Membaca produk', model: 'Membaca stok', ulasan: 'Membaca ulasan', iklan: 'Membaca iklan', selesai: 'Selesai' };
 
 // Satu putaran penarikan. Bila belum selesai, posisi terakhir disimpan dan dilanjutkan pada putaran berikutnya.
 export async function putaran(env, { otomatis = false } = {}) {

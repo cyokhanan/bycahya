@@ -1,6 +1,7 @@
 import { hari } from './tarik.js';
 import { KATEGORI, KELOMPOK, RINCI, diterima, labaJual, labaBersih, hasilRetur } from './buku.js';
 import { PRODUK } from './produk.js';
+import { BINTANG } from './data.js';
 import { GAYA, ikon } from './gaya.js';
 import { NAMA, LIHAT, tanggal, namaBulan, geser, titik, jumlahkan } from './periode.js';
 
@@ -16,7 +17,7 @@ const kosong = (isi) => `<p class="kosong">${isi}</p>`;
 
 const STATUS = { UNPAID: 'Belum dibayar', READY_TO_SHIP: 'Siap dikirim', PROCESSED: 'Diproses', RETRY_SHIP: 'Kirim ulang', SHIPPED: 'Dikirim', TO_CONFIRM_RECEIVE: 'Menunggu diterima', IN_CANCEL: 'Proses batal', CANCELLED: 'Dibatalkan', TO_RETURN: 'Retur', COMPLETED: 'Selesai' };
 
-const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/pembeli', 'Pembeli', 'pembeli'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/dana', 'Dana', 'dana'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
+const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/pembeli', 'Pembeli', 'pembeli'], ['/dashboard/ulasan', 'Ulasan', 'ulasan'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/dana', 'Dana', 'dana'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
 const AKUN = [['/dashboard/hubungkan', 'Hubungkan toko', 'tautan'], ['/cdn-cgi/access/logout', 'Keluar', 'keluar']];
 
 // Kerangka semua halaman: menu, judul, tombol utama, lalu isinya.
@@ -25,7 +26,7 @@ function kerangka(jalur, { status = '', aksi = '' }, isi, skrip) {
   return halaman(judul, `<a class="lewati" href="#isi">Langsung ke isi</a><div class="samping"><a class="merek" href="/">byCahya</a><nav class="menu" aria-label="Halaman">${HALAMAN.map(([u, n, i]) => `<a href="${u}"${u === jalur ? ' aria-current="page"' : ''}>${ikon(i)}${n}</a>`).join('')}</nav>
 <div class="akun">${AKUN.map(([u, n, i]) => `<a href="${u}">${ikon(i)}${n}</a>`).join('')}</div></div>
 <main class="isi" id="isi"><div class="kepala"><div><h1>${judul}</h1>${status}</div>${aksi}</div>
-${isi}<div class="kaki"><a href="/dashboard/pembeli">Blokir pembeli</a><a href="/dashboard/modal">Modal</a>${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
+${isi}<div class="kaki"><a href="/dashboard/ulasan">Ulasan</a><a href="/dashboard/pembeli">Blokir pembeli</a><a href="/dashboard/modal">Modal</a>${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
 }
 
 // Grafik batang per hari atau per bulan. Nilai minus digambar ke bawah garis nol.
@@ -90,6 +91,7 @@ export function dasbor(h) {
   if (h.s.galat) catatan.push('Penarikan terakhir gagal, angka memakai data sebelumnya. Pesan: ' + aman(h.s.galat));
   if (h.s.galatIklan) catatan.push('Biaya iklan gagal ditarik, angkanya memakai data sebelumnya. Pesan: ' + aman(h.s.galatIklan));
   else if (!h.adaIklan) catatan.push('Belum ada data biaya iklan untuk periode ini.');
+  if (h.ulasan) catatan.push(`${h.ulasan} ulasan bintang 1-3 belum dibalas. <a href="/dashboard/ulasan">Lihat ulasan</a>`);
   return kerangka('/dashboard', {
     status: `<p class="status" id="info" role="status">${h.s.terakhir ? 'Diperbarui ' + jam(h.s.terakhir) : 'Belum ada data'}</p>`,
     aksi: `<button class="tombol" id="baru">${ikon('baru')}Perbarui data</button>`
@@ -130,6 +132,19 @@ ${d.lengkap ? '' : info('Pesanan lama sedang diperiksa. Daftarnya bertambah samp
 ${d.lihat === 'cek' ? '<section class="panel"><h2>Cara memblokir</h2><ol class="langkah"><li>Tekan <b>Salin nama</b>.</li><li>Di aplikasi Shopee, buka Live, tekan cari, lalu tempel namanya.</li><li>Buka profilnya, tekan menu di kanan atas, lalu pilih <b>Blokir</b>.</li><li>Kembali ke sini dan tekan <b>Sudah diblokir</b>.</li></ol><p class="k">Tombol Sudah diblokir hanya mencatat. Pemblokirannya tetap terjadi di aplikasi Shopee.</p></section>' : ''}
 <section class="panel"><h2>${DAFTAR[d.lihat]}</h2>${baris ? `<ul class="orang">${baris}</ul>` : kosong(d.lihat === 'cek' ? 'Tidak ada pembeli yang perlu dicek.' : 'Belum ada pembeli di daftar ini.')}${d.lihat === 'lewati' && baris ? '<p class="k">Pembeli yang dilewati muncul lagi di Perlu dicek kalau pesanannya gagal lagi.</p>' : ''}</section>`,
   `document.querySelectorAll('.salin').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.nama);b.textContent='Tersalin'}catch{b.textContent=b.dataset.nama}setTimeout(()=>b.textContent='Salin nama',2500)})`);
+}
+
+const bintang = (n) => `<span class="bintang" role="img" aria-label="Bintang ${n} dari 5">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+export function ulasan(d) {
+  const n = d.jumlah.reduce((a, b) => a + b, 0), rata = n ? d.jumlah.reduce((a, b, i) => a + b * (i + 1), 0) / n : 0;
+  const sebaran = [5, 4, 3, 2, 1].map((b) => { const v = d.jumlah[b - 1]; return `<tr><td>${bintang(b)}</td><td class="bagian"><svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="${n ? (v / n * 100).toFixed(1) : 0}" height="1"/></svg></td><td>${v}</td></tr>`; }).join('');
+  const baris = d.daftar.slice(0, 200).map((u) => `<li><div class="kepala-ulasan">${bintang(u.bintang)}${u.balasan ? '' : `<span class="st ${u.bintang <= 3 ? 'batal' : ''}">Belum dibalas</span>`}</div><p>${u.isi ? aman(u.isi) : '<span class="redup">Tanpa komentar</span>'}</p><small>${aman(u.produk + (u.variasi ? ', ' + u.variasi : ''))}. ${tanggal(u.tgl)}${u.sn ? ', pesanan ' + aman(u.sn) : ''}${u.media ? `, ${u.media} foto atau video` : ''}</small>${u.balasan ? `<blockquote><b>Balasan Anda</b><br>${aman(u.balasan)}</blockquote>` : ''}</li>`).join('');
+  return kerangka('/dashboard/ulasan', { status: `<p class="status">${d.terakhir ? 'Diperbarui ' + jam(d.terakhir) : 'Belum ada data'}</p>` }, `<div class="atas-jarak"></div>${d.galat ? info('Ulasan gagal ditarik. Pesan: ' + aman(d.galat)) : ''}
+<div class="angka">${butir('Nilai rata-rata', n ? koma(rata) : '-', n + ' ulasan')}${butir('Bintang 1-3', d.hitung.rendah, n ? Math.round(d.hitung.rendah / n * 100) + '% dari semua ulasan' : '')}${butir('Belum dibalas', d.belum, 'Dari ulasan bintang 1-3')}</div>
+<div class="dua sama"><section class="panel"><h2>Sebaran bintang</h2><table class="polos">${sebaran}</table></section><section class="panel"><h2>Asal ulasan bintang 1-3</h2>${d.variasi.length ? `<table class="polos">${d.variasi.map(([k, v]) => `<tr><td>${aman(k)}</td><td>${v}</td></tr>`).join('')}</table>` : kosong('Belum ada ulasan bintang 1-3.')}</section></div>
+<nav class="lihat rapat" aria-label="Pilih ulasan">${Object.entries(BINTANG).map(([k, [nama]]) => `<a href="/dashboard/ulasan${k === 'rendah' ? '' : '?lihat=' + k}"${k === d.lihat ? ' aria-current="page"' : ''}>${nama} (${d.hitung[k]})</a>`).join('')}</nav>
+<section class="panel atas-jarak">${baris ? `<ul class="ulasan">${baris}</ul>${d.daftar.length > 200 ? '<p class="k">Hanya 200 ulasan terbaru yang ditampilkan.</p>' : ''}` : kosong(n ? 'Tidak ada ulasan di kelompok ini.' : 'Belum ada ulasan. Tekan Perbarui data di Dasbor untuk mengambilnya.')}</section>
+<p class="k">Balas ulasan lewat aplikasi Shopee. Dasbor ini hanya membaca.</p>`);
 }
 
 export function iklan(d) {

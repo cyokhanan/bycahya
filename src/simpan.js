@@ -16,7 +16,9 @@ export async function siapkan(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS mutasiSn ON mutasi (sn)'),
     // Pembeli yang pesanannya dibatalkan sistem, dan keputusan pemilik toko untuk tiap pembeli.
     db.prepare('CREATE TABLE IF NOT EXISTS gagal (sn TEXT PRIMARY KEY, uid TEXT NOT NULL, nama TEXT NOT NULL, tgl TEXT NOT NULL, sebab TEXT NOT NULL)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS putusan (uid TEXT PRIMARY KEY, isi TEXT NOT NULL, tgl TEXT NOT NULL, kali INTEGER NOT NULL)')
+    db.prepare('CREATE TABLE IF NOT EXISTS putusan (uid TEXT PRIMARY KEY, isi TEXT NOT NULL, tgl TEXT NOT NULL, kali INTEGER NOT NULL)'),
+    // Ulasan produk, tanpa nama pembeli.
+    db.prepare('CREATE TABLE IF NOT EXISTS ulasan (id TEXT PRIMARY KEY, sku TEXT NOT NULL, tgl TEXT NOT NULL, bintang INTEGER NOT NULL, isi TEXT NOT NULL, balasan TEXT NOT NULL, media INTEGER NOT NULL, sn TEXT NOT NULL)')
   ]);
   // Kolom yang ditambahkan belakangan.
   for (const [tabel, kolom] of [['pesanan', 'rinci TEXT'], ['catatan', 'barang TEXT'], ['catatan', 'pcs INTEGER']]) {

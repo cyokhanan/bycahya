@@ -7,9 +7,9 @@ import { hitung, isianModal } from './hitung.js';
 import { PRODUK, riwayatModal, ubahModal } from './produk.js';
 import { buku, catat, berkas, KELOMPOK } from './buku.js';
 import { hari } from './tarik.js';
-import { dataPesanan, dataIklan, dataStok, dataDana, dataPembeli, putuskan } from './data.js';
+import { dataPesanan, dataIklan, dataStok, dataDana, dataPembeli, putuskan, dataUlasan } from './data.js';
 import { bacaPeriode, bacaLihat, HARIAN } from './periode.js';
-import { dasbor, pesanan, iklan, stok, dana, pembeli, pembukuan, modal, pesan, aman } from './tampil.js';
+import { dasbor, pesanan, iklan, stok, dana, pembeli, ulasan, pembukuan, modal, pesan, aman } from './tampil.js';
 
 const angka = (t) => Number(String(t).replace(/\./g, ''));
 const pindah = (ke, kepala = {}) => new Response(null, { status: 303, headers: { Location: ke, ...kepala } });
@@ -61,6 +61,7 @@ async function rute(req, env) {
   if (jalur === '/dashboard/iklan') return iklan(await dataIklan(env.DB, bacaPeriode(q, HARIAN, 'bulan')));
   if (jalur === '/dashboard/dana') return dana(await dataDana(env.DB, bacaPeriode(q, HARIAN, 'h30')), { ok: q.has('ok') });
   if (jalur === '/dashboard/pembeli') return pembeli(await dataPembeli(env.DB, q.get('lihat') || ''));
+  if (jalur === '/dashboard/ulasan') return ulasan(await dataUlasan(env.DB, q.get('lihat') || ''));
   if (jalur === '/dashboard/stok') return stok(await dataStok(env.DB));
   if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bacaLihat(q)), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
   if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bacaLihat(q)));

@@ -6,6 +6,7 @@ import { PRODUK, PPN_IKLAN, modalProduk, riwayatModal } from './produk.js';
 
 export async function hitung(db, periode) {
   const { dari, sampai } = periode, kini = hari(0), d = await muat(db, hari(7) < dari ? hari(7) : dari, kini), masuk = (t) => t >= dari && t <= sampai;
+  const ulasan = (await db.prepare("SELECT COUNT(*) AS n FROM ulasan WHERE bintang BETWEEN 1 AND 3 AND balasan = ''").first()).n;
   const produk = {}, status = {}, omzetIklan = d.iklan.reduce((a, b) => a + (masuk(b.tgl) ? b.omzet : 0), 0);
   for (const n of d.pesanan) {
     if (!masuk(n.tgl)) continue;
@@ -20,7 +21,7 @@ export async function hitung(db, periode) {
     }
   }
   return {
-    ...d, periode, produk, status, omzetIklan, total: jumlah(d.harian, dari, sampai), hariIni: d.harian[kini] || kosong(),
+    ...d, ulasan, periode, produk, status, omzetIklan, total: jumlah(d.harian, dari, sampai), hariIni: d.harian[kini] || kosong(),
     iklanHarian: Object.fromEntries(d.iklan.map((b) => [b.tgl, b.biaya])), adaIklan: d.iklan.some((b) => masuk(b.tgl)),
     dalam: Object.fromEntries(Object.entries(d.harian).filter(([t]) => masuk(t)))
   };
