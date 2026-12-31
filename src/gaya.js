@@ -55,6 +55,8 @@ th:not(:first-child){white-space:normal}.tgl{white-space:nowrap}
 .anak td{border-top:0;padding:2px 0;font-size:13px;color:var(--redup)}.anak td:first-child{padding-left:16px}.anak+:not(.anak) td{padding-top:12px}.akhir td{font-size:18px}
 .arti{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 32px}dt{font-weight:600}dd{color:var(--redup);font-size:14px}
 .nasib select{width:auto;min-height:36px;font-size:14px}.retur .hp{margin-top:8px}.st.retur{background:#e8e8e8}
+.deret{display:flex;flex-wrap:wrap;gap:8px}.garis{background:#fff;color:#000}.garis:hover{background:#f0f0f0}.langkah{padding-left:20px;display:grid;gap:6px}
+.orang{list-style:none;padding:0}.orang li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 0;border-top:1px solid var(--garis)}.orang li:first-child{border-top:0;padding-top:0}.orang small{display:block}.orang b{overflow-wrap:anywhere}.orang .deret .tombol{margin:0;padding:0 14px}
 .kosong{padding:28px 0;color:var(--redup);text-align:center}
 .isian{display:grid;grid-template-columns:1fr 1fr;gap:16px}.isian .penuh{grid-column:1/-1}.baris{display:grid;grid-template-columns:1fr 150px;gap:6px 20px;align-items:center;padding:10px 0;border-top:1px solid var(--garis)}.baris:first-of-type{border-top:0;padding-top:0}.baris input{text-align:right}.baris output{text-align:right;font-weight:600}.baris.hasil{border-top-color:#000;font-weight:600}.baris.hasil output{font-size:20px}
 .centang{display:flex;gap:10px;align-items:center;margin:16px 0 0;min-height:32px}.centang input{width:20px;height:20px;min-height:0;accent-color:#000}form .tombol{justify-self:start}.panel form>.tombol{margin-top:16px}.isian>.tombol{margin-top:0!important}
@@ -64,17 +66,18 @@ th:not(:first-child){white-space:normal}.tgl{white-space:nowrap}
 @media(max-width:1080px){.dua,.utama{grid-template-columns:minmax(0,1fr)}.dua{gap:0}}
 @media(max-width:860px){
  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}.samping{inset:auto 0 0;width:auto;z-index:5;padding:0 0 env(safe-area-inset-bottom);display:block}.merek,.akun{display:none}
- .menu{grid-template-columns:repeat(6,1fr);gap:0}.menu a[href$=modal]{display:none}.menu a{flex-direction:column;justify-content:center;gap:4px;min-height:62px;padding:0;font-size:11px;line-height:1.2}.menu [aria-current]{background:none;color:#fff;box-shadow:inset 0 3px #fff}
+ .menu{grid-template-columns:repeat(6,1fr);gap:0}.menu a[href$=modal],.menu a[href$=pembeli]{display:none}.menu a{flex-direction:column;justify-content:center;gap:4px;min-height:62px;padding:0;font-size:11px;line-height:1.2}.menu [aria-current]{background:none;color:#fff;box-shadow:inset 0 3px #fff}
  .isi{margin-left:0;padding:16px 16px 24px}h1{font-size:22px}.panel{padding:18px 16px}.gulir{margin-inline:-16px;padding-inline:16px}
  .periode{margin:16px 0 12px}.pilih{flex:1 1 100%}.pilih a{flex:1 1 auto;justify-content:center;padding:0 6px;font-size:13px}.rentang{grid-template-columns:minmax(0,1fr)}.rentang form{padding:16px}.rentang form+form{border-left:0;border-top:1px solid var(--garis)}
  .angka{grid-auto-flow:row;grid-template-columns:1fr 1fr}.angka>div{padding:14px 16px}.angka>div+div{border-left:0}.angka>div:nth-child(even){border-left:1px solid var(--garis)}.angka>div:nth-child(n+3){border-top:1px solid var(--garis)}.angka>div:last-child:nth-child(odd){grid-column:1/-1}.angka b{font-size:19px}.saring a{padding:12px 16px}.saring a+a{border-left:0}.saring a:nth-child(even){border-left:1px solid var(--garis)}.saring a:nth-child(n+3){border-top:1px solid var(--garis)}
- .batang{height:150px}.sembunyi{display:none}th:last-child{max-width:92px}td:not(:first-child),th:not(:first-child){padding-left:14px}.kaki{display:flex;gap:24px;font-size:14px;padding:8px 0}.kaki a{padding:8px 0}
+ .batang{height:150px}.sembunyi{display:none}th:last-child{max-width:92px}td:not(:first-child),th:not(:first-child){padding-left:14px}.kaki{display:flex;flex-wrap:wrap;gap:0 24px;font-size:14px;padding:8px 0}.kaki a{padding:8px 0}
 }
 @media(min-width:861px){.hp{display:none!important}}
 @media(max-width:480px){.isian{grid-template-columns:minmax(0,1fr)}.baris{grid-template-columns:1fr 120px}.kepala .tombol{padding:0 14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}`;
 
 const GAMBAR = {
+  pembeli: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="m17 8 5 5" /> <path d="m22 8-5 5" />',
   dana: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />',
   dasbor: '<rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" />',
   pesanan: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" />',

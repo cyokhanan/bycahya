@@ -18,6 +18,9 @@ for(const[k,st,h]of[['R1','COMPLETED',3],['R2','TO_RETURN',4],['R4','CANCELLED',
 O.L3={order_status:'COMPLETED',create_time:now-6*86400,item_list:[it('PH-01d',1,60000)]};E.L3=43200;
 const RT=[['R','JUDGING',60000,0,'ITEM_DAMAGED'],['R1','ACCEPTED',60000,0,'CHANGE_MIND'],['R2','ACCEPTED',60000,1,'NOT_RECEIPT'],['L3','CANCELLED',60000,0,'OTHER']].map(([k,st,d,so,a],i)=>({return_sn:'RT'+i,order_sn:k,status:st,refund_amount:d,return_solution:so,reason:a,create_time:now-86400,update_time:now-3600,due_date:now+86400,user:{username:'rahasia_pembeli'}}));
 const W0=[['ESCROW_VERIFIED_ADD',43200,'R1'],['ADJUSTMENT_FOR_RR_AFTER_ESCROW_VERIFIED',-43200,'R1'],['ADJUSTMENT_MINUS',-3000,'R1'],['ADJUSTMENT_ADD',30000,'R2'],['ADJUSTMENT_MINUS',-2000,'R4'],['ESCROW_VERIFIED_ADD',43200,'L3'],['PAID_ADS_CHARGE',-27750,''],['WITHDRAWAL_CREATED',-20000,''],['WITHDRAWAL_COMPLETED',-20000,''],['ADJUSTMENT_CENTER_DEDUCT',-1500,'']].map(([y,a,k],i)=>({status:'COMPLETED',transaction_type:y,amount:a,order_sn:k,create_time:now-7200+i,current_balance:100000+i,money_flow:a<0?'MONEY_OUT':'MONEY_IN',buyer_name:'rahasia_pembeli',txn_title:''}));let danaGagal=false,danaDari=now;
+// Pembeli: 11 gagal bayar 2x; 12 COD gagal; 13 batal sendiri; 14 nama disamarkan
+for(const[k,u,n,by,cod,h]of[['YB1',11,'budi.<b>','system',false,3],['YB2',11,'budi.<b>','system',false,9],['YB3',12,'siti_cod','system',true,4],['YB4',13,'pembeli_batal','buyer',false,2],['YB5',14,'a***z','system',false,20]])O[k]={order_status:'CANCELLED',create_time:now-h*86400,buyer_user_id:u,buyer_username:n,cancel_by:by,cod,item_list:[it('PH-01d',1,60000)]};
+O.L3&&(O.L3.buyer_username='pembeli_baik',O.L3.buyer_user_id=15);
 const IK=i=>20000+i*900+Math.round((20000+i*900)*.11),tak=k=>/CANCEL|UNPAID|RETURN/.test(O[k].order_status)||k[0]==='Z'||k in HR;
 const ph=k=>'XAL'.includes(k[0]);let saldo=123456,ads='ok',calls=0,esc=0,mati=false,segar=0;
 http.createServer((q,r)=>{const u=new URL(q.url,HOST),g=u.searchParams,p=u.pathname,j=(o)=>r.end(JSON.stringify(o));
@@ -105,6 +108,10 @@ try{
   h=await(await f('/dashboard?p='+({1:'hari',7:'h7',30:'h30'})[d])).text();assert(h.includes(rp(l-ik)+'</strong>'),d+' '+rp(l-ik)+h.match(/<strong.*?<\/strong>/));assert(h.includes('<b>'+rp(om)+'</b>')&&h.includes('<b>'+n+'</b>'))}
  fs.writeFileSync('uji/dasbor.html',h);
  await uji_buku();
+ {const G=async(q='')=>(await f('/dashboard/pembeli'+q)).text(),K=(uid,isi,lihat='cek')=>post('/dashboard/pembeli',new URLSearchParams({uid,isi,lihat})),jm=y=>[...y.matchAll(/(?:dicek|Diblokir|Dilewati) \((\d+)\)/g)].map(m=>+m[1]).join();
+ let y=await G();assert.equal(jm(y),'3,0,0');assert(y.includes('budi.&lt;b&gt;')&&y.includes('shopee.co.id/budi.%3Cb%3E')&&y.includes('2 kali gagal bayar')&&y.includes('1 kali dibatalkan sistem karena hal lain')&&y.includes('Nama disamarkan'));assert(!/pembeli_batal|pembeli_baik|budi\.<b>|undefined/.test(y));fs.writeFileSync('uji/pembeli.html',y);
+ assert.equal((await K('11','blokir')).status,303);await K('12','lewati');await K('999','blokir');assert.equal(jm(await G()),'1,1,1');assert((await G('?lihat=blokir')).includes('budi.'));
+ O.YB6={...O.YB3,create_time:now-60};await semua();assert.equal(jm(await G()),'2,1,0');await K('11','cek','blokir');assert.equal(jm(await G()),'3,0,0');assert.equal((await f('/dashboard/pembeli',{},'')).status,403);assert.equal((await f('/dashboard/pembeli',{method:'POST',body:new URLSearchParams({uid:'11',isi:'blokir'}),headers:{Origin:'https://jahat.com'}})).status,403)}
  // tarikan kedua hemat, status berubah ditarik ulang
  esc=0;O.X0.order_status='COMPLETED';r=await semua();assert(r.selesai);assert.equal(esc,1);
  {const L=x=>Number(x.match(/<strong[^>]*>(.*?)<\/strong>/)[1].replace('Rp','').replaceAll('.','')),a=L(await(await f('/dashboard?p=hari')).text());O.N={order_status:'READY_TO_SHIP',create_time:now-30,item_list:[it('PH-01a',1,100000)]};await semua();const y=await(await f('/dashboard?p=hari')).text(),n=L(y)-a;assert(n>44000&&n<50000,'perkiraan '+n);assert(y.includes('1 pesanan masih perkiraan')&&y.includes('1 belum dibayar'))}

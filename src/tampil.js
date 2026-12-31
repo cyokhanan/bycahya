@@ -16,7 +16,7 @@ const kosong = (isi) => `<p class="kosong">${isi}</p>`;
 
 const STATUS = { UNPAID: 'Belum dibayar', READY_TO_SHIP: 'Siap dikirim', PROCESSED: 'Diproses', RETRY_SHIP: 'Kirim ulang', SHIPPED: 'Dikirim', TO_CONFIRM_RECEIVE: 'Menunggu diterima', IN_CANCEL: 'Proses batal', CANCELLED: 'Dibatalkan', TO_RETURN: 'Retur', COMPLETED: 'Selesai' };
 
-const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/dana', 'Dana', 'dana'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
+const HALAMAN = [['/dashboard', 'Dasbor', 'dasbor'], ['/dashboard/pesanan', 'Pesanan', 'pesanan'], ['/dashboard/pembeli', 'Pembeli', 'pembeli'], ['/dashboard/iklan', 'Iklan', 'iklan'], ['/dashboard/dana', 'Dana', 'dana'], ['/dashboard/stok', 'Stok', 'stok'], ['/dashboard/pembukuan', 'Pembukuan', 'buku'], ['/dashboard/modal', 'Modal', 'modal']];
 const AKUN = [['/dashboard/hubungkan', 'Hubungkan toko', 'tautan'], ['/cdn-cgi/access/logout', 'Keluar', 'keluar']];
 
 // Kerangka semua halaman: menu, judul, tombol utama, lalu isinya.
@@ -25,7 +25,7 @@ function kerangka(jalur, { status = '', aksi = '' }, isi, skrip) {
   return halaman(judul, `<a class="lewati" href="#isi">Langsung ke isi</a><div class="samping"><a class="merek" href="/">byCahya</a><nav class="menu" aria-label="Halaman">${HALAMAN.map(([u, n, i]) => `<a href="${u}"${u === jalur ? ' aria-current="page"' : ''}>${ikon(i)}${n}</a>`).join('')}</nav>
 <div class="akun">${AKUN.map(([u, n, i]) => `<a href="${u}">${ikon(i)}${n}</a>`).join('')}</div></div>
 <main class="isi" id="isi"><div class="kepala"><div><h1>${judul}</h1>${status}</div>${aksi}</div>
-${isi}<div class="kaki"><a href="/dashboard/modal">Modal</a>${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
+${isi}<div class="kaki"><a href="/dashboard/pembeli">Blokir pembeli</a><a href="/dashboard/modal">Modal</a>${AKUN.map(([u, n]) => `<a href="${u}">${n}</a>`).join('')}</div></main>`, skrip);
 }
 
 // Grafik batang per hari atau per bulan. Nilai minus digambar ke bawah garis nol.
@@ -111,10 +111,25 @@ export function pesanan(d) {
   const uang = (n, v) => (n.dihitung ? rupiah(v) : '-');
   const lencana = (n) => `<span class="st ${n.kelompok}">${n.kelompok === 'retur' ? 'Retur' : STATUS[n.status] || aman(n.status)}</span>`;
   const baris = d.daftar.map((n) => `<tr><td>${n.barang.map((i) => aman(i.jenis.nama + (i.variasi ? ', ' + i.variasi : '') + (i.qty > 1 ? ' x' + i.qty : ''))).join('<br>')}<small>${tanggal(n.tgl)}, ${aman(n.sn)}</small><span class="hp">${lencana(n).replace('class="st', 'class="st kecil')}</span></td><td class="sembunyi kiri">${lencana(n)}</td><td>${rupiah(n.omzet)}</td><td class="sembunyi">${n.retur && !n.retur.tunggu ? rupiah(n.retur.dana) : uang(n, n.omzet - n.dipotong)}</td><td${n.dihitung ? warna(n.laba) : n.retur ? warna(n.retur.hasil) : ''}>${n.dihitung && n.barang.some((i) => i.tanpaModal) ? 'Isi modal' : n.retur ? (n.retur.tunggu ? 'Menunggu' : rupiah(n.retur.hasil)) : uang(n, n.laba)}${n.dihitung && n.perkiraan ? '<small>perkiraan</small>' : ''}</td></tr>`).join('');
-  return kerangka('/dashboard/pesanan', { status: `<p class="status">${P.label}</p>` }, `${pilihPeriode('/dashboard/pesanan', P, d.mulai, d.pilih === 'semua' ? {} : { status: d.pilih })}
+  return kerangka('/dashboard/pesanan', { status: `<p class="status">${P.label}</p>`, aksi: `<a class="tombol" href="/dashboard/pembeli">${ikon('pembeli')}Blokir pembeli</a>` }, `${pilihPeriode('/dashboard/pesanan', P, d.mulai, d.pilih === 'semua' ? {} : { status: d.pilih })}
 ${catatanModal(d.tanpaModal)}
 <nav class="angka saring" aria-label="Status pesanan">${Object.entries(KELOMPOK).filter(([k]) => k !== 'belum' || d.jumlah[k] || d.pilih === k).map(([k, n]) => `<a href="${url(k)}"${k === d.pilih ? ' aria-current="true"' : ''}><small>${n}</small><b>${k === 'semua' ? `<strong>${d.jumlah[k]}</strong>` : d.jumlah[k]}</b></a>`).join('')}</nav>
 <section class="panel">${baris ? `<table><tr><th>Barang</th><th class="sembunyi kiri">Status</th><th>Harga jual</th><th class="sembunyi">Diterima</th><th>Laba sebelum iklan</th></tr>${baris}</table>` : kosong('Tidak ada pesanan di periode ini.')}</section>`);
+}
+
+const DAFTAR = { cek: 'Perlu dicek', blokir: 'Diblokir', lewati: 'Dilewati' };
+export function pembeli(d) {
+  const K = d.kelompok, tombol = (x, isi, nama, kelas = '') => `<form method="post"><input type="hidden" name="uid" value="${aman(x.uid)}"><input type="hidden" name="lihat" value="${d.lihat}"><button class="tombol ${kelas}" name="isi" value="${isi}">${nama}</button></form>`;
+  const baris = K[d.lihat].map((x) => {
+    const terbaca = x.nama && !x.nama.includes('*'), lain = x.kali - x.bayar;
+    const alasan = [x.bayar ? x.bayar + ' kali gagal bayar' : '', lain ? lain + ' kali dibatalkan sistem karena hal lain' : ''].filter(Boolean).join(', ');
+    return `<li><div><b>${terbaca ? aman(x.nama) : 'Nama disamarkan Shopee'}</b><small>${alasan}. Terakhir ${tanggal(x.terakhir)}, pesanan ${aman(x.sn)}</small></div><div class="deret">${terbaca ? `<button class="tombol garis salin" data-nama="${aman(x.nama)}">Salin nama</button><a class="tombol garis" href="https://shopee.co.id/${encodeURIComponent(x.nama)}" target="_blank" rel="noopener noreferrer">Buka profil</a>` : ''}${d.lihat === 'cek' ? tombol(x, 'blokir', 'Sudah diblokir') + tombol(x, 'lewati', 'Lewati', 'garis') : tombol(x, 'cek', 'Kembalikan ke daftar', 'garis')}</div></li>`;
+  }).join('');
+  return kerangka('/dashboard/pembeli', { status: `<p class="status">${d.terakhir ? 'Diperbarui ' + jam(d.terakhir) : 'Belum ada data'}</p>` }, `<nav class="lihat" aria-label="Daftar pembeli">${Object.entries(DAFTAR).map(([k, n]) => `<a href="/dashboard/pembeli${k === 'cek' ? '' : '?lihat=' + k}"${k === d.lihat ? ' aria-current="page"' : ''}>${n} (${K[k].length})</a>`).join('')}</nav><div class="atas-jarak"></div>
+${d.lengkap ? '' : info('Pesanan lama sedang diperiksa. Daftarnya bertambah sampai selesai, biasanya kurang dari satu jam.')}
+${d.lihat === 'cek' ? '<section class="panel"><h2>Cara memblokir</h2><ol class="langkah"><li>Tekan <b>Salin nama</b>.</li><li>Di aplikasi Shopee, buka Live, tekan cari, lalu tempel namanya.</li><li>Buka profilnya, tekan menu di kanan atas, lalu pilih <b>Blokir</b>.</li><li>Kembali ke sini dan tekan <b>Sudah diblokir</b>.</li></ol><p class="k">Tombol Sudah diblokir hanya mencatat. Pemblokirannya tetap terjadi di aplikasi Shopee.</p></section>' : ''}
+<section class="panel"><h2>${DAFTAR[d.lihat]}</h2>${baris ? `<ul class="orang">${baris}</ul>` : kosong(d.lihat === 'cek' ? 'Tidak ada pembeli yang perlu dicek.' : 'Belum ada pembeli di daftar ini.')}${d.lihat === 'lewati' && baris ? '<p class="k">Pembeli yang dilewati muncul lagi di Perlu dicek kalau pesanannya gagal lagi.</p>' : ''}</section>`,
+  `document.querySelectorAll('.salin').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.nama);b.textContent='Tersalin'}catch{b.textContent=b.dataset.nama}setTimeout(()=>b.textContent='Salin nama',2500)})`);
 }
 
 export function iklan(d) {

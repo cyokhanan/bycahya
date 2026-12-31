@@ -8,7 +8,7 @@ export const tgl = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 export const hari = (mundur) => tgl(Date.now() - mundur * 86400000);
 const balik = (t) => t.split('-').reverse().join('-');
 
-export const VERSI = 5; // naikkan bila riwayat perlu ditarik ulang
+export const VERSI = 6; // naikkan bila riwayat perlu ditarik ulang
 const RUTIN = 45, RIWAYAT = 180; // hari. Riwayat ditarik sekali saja, untuk mengisi pembukuan bulan-bulan sebelumnya.
 
 function tugasBaru(riwayat) {
@@ -71,6 +71,12 @@ function belah(jendela, e) {
   return true;
 }
 
+// Hanya pembatalan oleh sistem yang dicatat. Pesanan COD memang belum dibayar saat dikirim, jadi batalnya bukan gagal bayar.
+export function sebabGagal(o) {
+  if (o.order_status !== 'CANCELLED' || String(o.cancel_by || '').toLowerCase() !== 'system') return '';
+  return !o.cod && !o.pay_time ? 'bayar' : 'sistem';
+}
+
 const TAHAP = {
   async daftar(t, api, db) {
     if (!t.jendela.length) {
@@ -97,7 +103,7 @@ const TAHAP = {
 
   async rincian(t, api, db) {
     if (!t.sn.length) { t.tahap = 'retur'; return 0; }
-    const r = await api('/api/v2/order/get_order_detail', { order_sn_list: t.sn.slice(0, 50).join(','), response_optional_fields: 'item_list' });
+    const r = await api('/api/v2/order/get_order_detail', { order_sn_list: t.sn.slice(0, 50).join(','), response_optional_fields: 'item_list,buyer_user_id,buyer_username,cancel_by,cancel_reason,pay_time' });
     const milik = (o) => o.item_list.some((i) => kenali(i.model_sku || i.item_sku));
     const baris = r.order_list.filter(milik).map((o) => {
       const total = o.item_list.reduce((a, i) => a + i.model_discounted_price * i.model_quantity_purchased, 0);
@@ -109,6 +115,11 @@ const TAHAP = {
       return db.prepare('INSERT INTO pesanan (sn, tgl, status, barang) VALUES (?, ?, ?, ?) ON CONFLICT (sn) DO UPDATE SET status = excluded.status, barang = excluded.barang')
         .bind(o.order_sn, tgl(o.create_time * 1000), o.order_status, JSON.stringify(barang));
     });
+    for (const o of r.order_list.filter(milik)) {
+      const sebab = sebabGagal(o), uid = String(o.buyer_user_id || o.buyer_username || '');
+      if (sebab && uid) baris.push(db.prepare('INSERT INTO gagal (sn, uid, nama, tgl, sebab) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sn) DO UPDATE SET uid = excluded.uid, nama = excluded.nama, sebab = excluded.sebab')
+        .bind(o.order_sn, uid, String(o.buyer_username || ''), tgl(o.create_time * 1000), sebab));
+    }
     if (baris.length) await db.batch(baris);
     t.sn = t.sn.slice(50);
     return 1;

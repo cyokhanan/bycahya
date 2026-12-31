@@ -7,9 +7,9 @@ import { hitung, isianModal } from './hitung.js';
 import { PRODUK, riwayatModal, ubahModal } from './produk.js';
 import { buku, catat, berkas, KELOMPOK } from './buku.js';
 import { hari } from './tarik.js';
-import { dataPesanan, dataIklan, dataStok, dataDana } from './data.js';
+import { dataPesanan, dataIklan, dataStok, dataDana, dataPembeli, putuskan } from './data.js';
 import { bacaPeriode, bacaLihat, HARIAN } from './periode.js';
-import { dasbor, pesanan, iklan, stok, dana, pembukuan, modal, pesan, aman } from './tampil.js';
+import { dasbor, pesanan, iklan, stok, dana, pembeli, pembukuan, modal, pesan, aman } from './tampil.js';
 
 const angka = (t) => Number(String(t).replace(/\./g, ''));
 const pindah = (ke, kepala = {}) => new Response(null, { status: 303, headers: { Location: ke, ...kepala } });
@@ -48,6 +48,11 @@ async function rute(req, env) {
     await env.DB.prepare('UPDATE retur SET barang = ? WHERE rsn = ?').bind(barang, String(f.get('rsn') || '')).run();
     return pindah('/dashboard/dana?' + bacaPeriode(new URLSearchParams(String(f.get('kembali') || '')), HARIAN, 'h30').kueri + '&ok=1');
   }
+  if (kirim && jalur === '/dashboard/pembeli') {
+    const f = await req.formData(), lihat = String(f.get('lihat') || '');
+    await putuskan(env.DB, String(f.get('uid') || ''), String(f.get('isi') || ''));
+    return pindah('/dashboard/pembeli' + (/^(blokir|lewati)$/.test(lihat) ? '?lihat=' + lihat : ''));
+  }
   if (kirim) return new Response('Halaman tidak ditemukan', { status: 404 });
 
   const q = url.searchParams, status = url.searchParams.get('status');
@@ -55,6 +60,7 @@ async function rute(req, env) {
   if (jalur === '/dashboard/pesanan') return pesanan(await dataPesanan(env.DB, bacaPeriode(q, HARIAN, 'bulan'), Object.hasOwn(KELOMPOK, status || '') ? status : 'semua'));
   if (jalur === '/dashboard/iklan') return iklan(await dataIklan(env.DB, bacaPeriode(q, HARIAN, 'bulan')));
   if (jalur === '/dashboard/dana') return dana(await dataDana(env.DB, bacaPeriode(q, HARIAN, 'h30')), { ok: q.has('ok') });
+  if (jalur === '/dashboard/pembeli') return pembeli(await dataPembeli(env.DB, q.get('lihat') || ''));
   if (jalur === '/dashboard/stok') return stok(await dataStok(env.DB));
   if (jalur === '/dashboard/pembukuan') return pembukuan(await buku(env.DB, bacaLihat(q)), { ok: url.searchParams.get('ok'), galat: url.searchParams.get('galat') });
   if (jalur === '/dashboard/pembukuan/unduh') return berkas(await buku(env.DB, bacaLihat(q)));

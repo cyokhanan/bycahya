@@ -1,5 +1,6 @@
 // Data untuk halaman Pesanan, Iklan, dan Stok.
 import { ambil } from './simpan.js';
+import { hari, VERSI } from './tarik.js';
 import { muat, KELOMPOK } from './buku.js';
 import { PRODUK, kenali } from './produk.js';
 
@@ -37,4 +38,29 @@ export async function dataDana(db, periode) {
   }
   const retur = d.pesanan.filter((n) => n.retur).map((n) => ({ ...n, tglRetur: n.retur.tgl || n.tgl })).filter((n) => n.tglRetur >= dari && n.tglRetur <= sampai).sort((a, b) => (a.tglRetur < b.tglRetur ? 1 : -1));
   return { periode, mulai: d.mulai, s: d.s, lengkap: d.lengkap, tanpaModal: d.tanpaModal, total, jenis, terakhir, retur, mutasi: m.results.map((x) => ({ ...x, nama: x.barang ? JSON.parse(x.barang).filter((i) => kenali(i.sku)).map((i) => kenali(i.sku).nama + (i.variasi ? ', ' + i.variasi : '')).join(', ') : '' })) };
+}
+
+// Pembeli yang pesanannya dibatalkan sistem. Yang pernah dilewati muncul lagi bila gagal lagi setelahnya.
+export async function dataPembeli(db, lihat) {
+  const [r, s] = await Promise.all([
+    db.prepare(`SELECT g.uid, g.sn, g.nama, g.tgl, g.sebab, p.isi, p.kali FROM gagal g LEFT JOIN putusan p ON p.uid = g.uid ORDER BY g.tgl DESC, g.sn DESC`).all(),
+    ambil(db, 'riwayat', 'terakhir')
+  ]);
+  const orang = {};
+  for (const b of r.results) {
+    const x = orang[b.uid] ||= { uid: b.uid, nama: b.nama, terakhir: b.tgl, sn: b.sn, kali: 0, bayar: 0, isi: b.isi, saat: b.kali || 0 };
+    x.nama ||= b.nama;
+    x.kali++;
+    if (b.sebab === 'bayar') x.bayar++;
+  }
+  const kelompok = { cek: [], blokir: [], lewati: [] };
+  for (const x of Object.values(orang)) kelompok[x.isi === 'blokir' ? 'blokir' : x.isi === 'lewati' && x.kali <= x.saat ? 'lewati' : 'cek'].push(x);
+  for (const k in kelompok) kelompok[k].sort((a, b) => b.kali - a.kali || (a.terakhir < b.terakhir ? 1 : -1));
+  return { lihat: Object.hasOwn(kelompok, lihat) ? lihat : 'cek', kelompok, terakhir: s.terakhir, lengkap: s.riwayat === VERSI };
+}
+
+export async function putuskan(db, uid, isi) {
+  if (isi !== 'blokir' && isi !== 'lewati') return db.prepare('DELETE FROM putusan WHERE uid = ?').bind(uid).run();
+  return db.prepare(`INSERT INTO putusan (uid, isi, tgl, kali) SELECT ?1, ?2, ?3, COUNT(*) FROM gagal WHERE uid = ?1 HAVING COUNT(*) > 0
+    ON CONFLICT (uid) DO UPDATE SET isi = excluded.isi, tgl = excluded.tgl, kali = excluded.kali`).bind(uid, isi, hari(0)).run();
 }

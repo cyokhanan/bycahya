@@ -9,11 +9,14 @@ export async function siapkan(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS pesananTgl ON pesanan (tgl)'),
     db.prepare('CREATE TABLE IF NOT EXISTS iklan (tgl TEXT PRIMARY KEY, biaya REAL, dilihat INTEGER, klik INTEGER, pesanan INTEGER, omzet REAL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS catatan (id INTEGER PRIMARY KEY, tgl TEXT NOT NULL, kategori TEXT NOT NULL, ket TEXT NOT NULL, jumlah INTEGER NOT NULL)'),
-    // Permintaan retur dan mutasi saldo penjual. Nama pembeli sengaja tidak disimpan.
+    // Permintaan retur dan mutasi saldo penjual. Nama pembeli tidak disimpan di sini.
     db.prepare('CREATE TABLE IF NOT EXISTS retur (rsn TEXT PRIMARY KEY, sn TEXT NOT NULL, tgl TEXT NOT NULL, status TEXT NOT NULL, alasan TEXT, dana REAL, solusi INTEGER, batas INTEGER, diubah INTEGER NOT NULL, barang TEXT)'),
     db.prepare('CREATE TABLE IF NOT EXISTS mutasi (id TEXT PRIMARY KEY, tgl TEXT NOT NULL, waktu INTEGER NOT NULL, jenis TEXT NOT NULL, ket TEXT NOT NULL, jumlah REAL NOT NULL, sn TEXT NOT NULL, saldo REAL)'),
     db.prepare('CREATE INDEX IF NOT EXISTS mutasiTgl ON mutasi (tgl)'),
-    db.prepare('CREATE INDEX IF NOT EXISTS mutasiSn ON mutasi (sn)')
+    db.prepare('CREATE INDEX IF NOT EXISTS mutasiSn ON mutasi (sn)'),
+    // Pembeli yang pesanannya dibatalkan sistem, dan keputusan pemilik toko untuk tiap pembeli.
+    db.prepare('CREATE TABLE IF NOT EXISTS gagal (sn TEXT PRIMARY KEY, uid TEXT NOT NULL, nama TEXT NOT NULL, tgl TEXT NOT NULL, sebab TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS putusan (uid TEXT PRIMARY KEY, isi TEXT NOT NULL, tgl TEXT NOT NULL, kali INTEGER NOT NULL)')
   ]);
   // Kolom yang ditambahkan belakangan.
   for (const [tabel, kolom] of [['pesanan', 'rinci TEXT'], ['catatan', 'barang TEXT'], ['catatan', 'pcs INTEGER']]) {
